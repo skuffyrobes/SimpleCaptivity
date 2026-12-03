@@ -1,4 +1,19 @@
 Version: 2
-Name: "Simple Captivity"
+Name: Simple Captivity
+Description: Temporary captivity on defeat
 Quest: 0x800|SimpleCaptivity.esp
-Priority: 50
+
+Priority: 1
+Cooldown: 0
+InCombat: true
+StartTeleport: false
+Teleport: false
+Hidden: false
+
+Conditions:
+  Assailant:
+    RaceType:
+      - Human
+
+Requirements:
+  - SimpleCaptivity.esp
