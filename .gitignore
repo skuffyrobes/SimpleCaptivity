@@ -1,0 +1,5 @@
+*.bak
+*.tes
+Thumbs.db
+.DS_Store
+.vscode/
