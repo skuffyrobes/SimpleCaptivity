@@ -1,0 +1,4 @@
+Version: 2
+Name: "Simple Captivity"
+Quest: 0x800|SimpleCaptivity.esp
+Priority: 50
