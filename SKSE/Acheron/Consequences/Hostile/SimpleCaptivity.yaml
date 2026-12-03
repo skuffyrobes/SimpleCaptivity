@@ -1,7 +1,7 @@
 Version: 2
 Name: Simple Captivity
 Description: Temporary captivity on defeat
-Quest: 0x800|SimpleCaptivity.esp
+Quest: 0xD61|SimpleCaptivity.esp
 
 Priority: 1
 Cooldown: 0
