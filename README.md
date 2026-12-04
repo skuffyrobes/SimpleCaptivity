@@ -85,5 +85,5 @@ To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.ya
 
 ```powershell
 .\sync_from_data.bat
-.\release_build.bat
+.\build_release.bat
 ```
