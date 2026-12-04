@@ -46,14 +46,14 @@ Function StartCaptivity()
     Debug.Trace("[SimpleCaptivity] Confiscating gear to: " + SC_HiddenGearChestRef)
     Acheron.RemoveAllItems(PlayerRef, SC_HiddenGearChestRef, abExcludeWorn = False)
 
-    ; 5. Start real-time captivity timer
+    ; 5. Start real-time captivity timer & show center-screen capture popup
     Float Minutes = SC_CaptivityMinutes.GetValue()
     If Minutes <= 0.0
         Minutes = 5.0
     EndIf
     RegisterForSingleUpdate(Minutes * 60.0)
     Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
-    Debug.Notification("You have been taken captive. Your gear has been confiscated.")
+    Debug.MessageBox("You have been taken captive. Your gear has been confiscated.")
 EndFunction
 
 Function PacifyNearbyEnemies(Actor akPlayer)
@@ -133,7 +133,7 @@ Function FinishCaptivity()
         CaptureAnchor = None
     EndIf
 
-    Debug.Notification("You have escaped captivity and recovered your gear.")
+    Debug.MessageBox("You have escaped captivity and recovered your gear.")
     Debug.Trace("[SimpleCaptivity] Stopping quest")
     Self.Stop()
 EndFunction

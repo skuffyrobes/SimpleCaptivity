@@ -1,7 +1,89 @@
-<<<<<<< HEAD
 # Simple Captivity
-An Acheron add-on for Skyrim Special Edition that triggers a timed captivity scenario upon defeat.
-=======
-# SimpleCaptivity
-Acheron add on to support simple captivity on a defeat scenario
->>>>>>> 315a03e (Initial commit)
+
+An [Acheron](https://nexusmods.com) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, warlocks, and Forsworn).
+
+## Features
+
+* **Seamless Defeat Transition:** On defeat in combat, your captors stand down, fast travel is disabled, and all non-quest items (including equipped gear) are confiscated into a hidden storage container.
+* **Location Tethering:** Attempting to leave the capture location before your timer expires results in your captors dragging you back to your capture spot.
+* **Timed Escape & Gear Recovery:** Once the real-time captivity timer expires (default: **20 minutes**), a pop-up alerts you that your captors are distracted. You can then run away. Run far enough and you escape your captors and recover all confiscated gear.
+* **In-Game MCM Configuration:** Adjust the captivity duration between **1 and 60 minutes** anytime via SkyUI's Mod Configuration Menu.
+
+## Requirements
+
+* **Skyrim Special Edition / Anniversary Edition**
+* **[SKSE64](https://silverlock.org)**
+* **[Acheron](https://nexusmods.com)**
+* **[SkyUI](https://nexusmods.com)** *(for MCM support)*
+* **[MCM Helper](https://nexusmods.com)** *(recommended for in-game slider configuration)*
+
+## Installation
+
+1. Install **Simple Captivity** using your preferred mod manager (**Vortex** or **Mod Organizer 2**) and enable `SimpleCaptivity.esp`.
+2. *(Optional)* In-game, open **Mod Configuration > Acheron > Events / Consequences** to verify **Simple Captivity** is enabled under Hostile events.
+
+## Configuration
+
+* **MCM Menu (Recommended):** Open **System > Mod Configuration > Simple Captivity** and set **Captivity Duration (Minutes)** from `1` to `60` minutes (defaults to `20`).
+* **Console Fallback:** If playing without MCM Helper, open the console (`~`) and run:
+  ```text
+  set SC_CaptivityMinutes to 20
+  ```
+
+---
+
+## Modder Integration & SKSE Events
+
+**Simple Captivity** broadcasts state transitions globally via SKSE `SendModEvent` and exposes Global Variables and a Faction so other mods can react when the player is captured or escapes.
+
+### SKSE ModEvent API
+
+* **Event Name:** `SimpleCaptivity_OnStateChanged`
+
+| Event Name | `strArg` (`String`) | `numArg` (`Float`) | `sender` (`Form`) | When Fired |
+| :--- | :--- | :--- | :--- | :--- |
+| `SimpleCaptivity_OnStateChanged` | `"Captured"` | `1.0` | `SC_CaptivityQuest` | Fired immediately when the player is defeated and taken captive. |
+| `SimpleCaptivity_OnStateChanged` | `"Escaped"` | `0.0` | `SC_CaptivityQuest` | Fired when the captivity timer expires and the player leaves the location to recover their gear. |
+
+#### Example Listener Script (Papyrus)
+
+```papyrus
+Scriptname MyMod_CaptivityListener extends Quest
+
+Event OnInit()
+    RegisterForModEvent("SimpleCaptivity_OnStateChanged", "OnSimpleCaptivityStateChanged")
+EndEvent
+
+Event OnSimpleCaptivityStateChanged(String asEventName, String asState, Float afValue, Form akSender)
+    If asState == "Captured" ; or afValue == 1.0
+        ; Player was just taken captive
+    ElseIf asState == "Escaped" ; or afValue == 0.0
+        ; Player escaped captivity and recovered gear
+    EndIf
+EndEvent
+```
+
+### Soft-Dependency Checks (No Hard Master Required)
+
+Third-party mods can query the player's captivity state directly without adding `SimpleCaptivity.esp` as a master:
+
+* **Captive State Global (`SC_IsPlayerCaptive` — `0x000D63`):** `0` = Not captive, `1` = Currently captive.
+  ```papyrus
+  GlobalVariable IsCaptiveGlobal = Game.GetFormFromFile(0x000D63, "SimpleCaptivity.esp") as GlobalVariable
+  If IsCaptiveGlobal && IsCaptiveGlobal.GetValueInt() == 1
+      ; Player is currently captive
+  EndIf
+  ```
+* **Duration Global (`SC_CaptivityMinutes` — `0x0012CA`):** Float storing the configured captivity duration in real-world minutes.
+* **Captive Faction (`SC_CaptiveFaction`):** Applied to the player while captive and removed upon escape.
+
+---
+
+## Development Workflow
+
+To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.yaml`, and MCM `config.json` from Skyrim's `Data` folder into this repository, run the sync script from the project root in PowerShell:
+
+```powershell
+.\sync_from_data.bat
+.\release_build.bat
+```
