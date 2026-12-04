@@ -1,0 +1,19 @@
+Version: 2
+Name: Simple Captivity
+Description: Temporary captivity on defeat
+Quest: 0xD61|SimpleCaptivity.esp
+
+Priority: 1
+Cooldown: 0
+InCombat: true
+StartTeleport: false
+Teleport: false
+Hidden: false
+
+Conditions:
+  Assailant:
+    RaceType:
+      - Human
+
+Requirements:
+  - SimpleCaptivity.esp
