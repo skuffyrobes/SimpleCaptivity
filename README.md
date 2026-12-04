@@ -20,7 +20,7 @@ An [Acheron](https://nexusmods.com) consequence add-on for Skyrim Special Editio
 ## Installation
 
 1. Install **Simple Captivity** using your preferred mod manager (**Vortex** or **Mod Organizer 2**) and enable `SimpleCaptivity.esp`.
-2. *(Optional)* In-game, open **Mod Configuration > Acheron > Events / Consequences** to verify **Simple Captivity** is enabled under Hostile events.
+2. In-game, open MCM > Acheron, ensure Enabled and Consequences are both checked, and verify Simple Captivity is enabled under Hostile events.
 
 ## Configuration
 

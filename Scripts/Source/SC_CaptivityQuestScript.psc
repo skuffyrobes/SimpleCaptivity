@@ -57,14 +57,17 @@ Function StartCaptivity()
 EndFunction
 
 Function PacifyNearbyEnemies(Actor akPlayer)
-    ; Scan up to 20 nearby actors within 3000 units and force them out of combat
+    ; Increase attempts for high-density spawn mods like Populated Skyrim
     Int Attempts = 0
-    While Attempts < 20
-        Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, 3000.0)
-        If NearbyActor != None && NearbyActor != akPlayer && NearbyActor.IsInCombat()
-            NearbyActor.StopCombat()
-            NearbyActor.StopCombatAlarm()
-            NearbyActor.EvaluatePackage()
+    While Attempts < 60
+        Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, 3500.0)
+        If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead()
+            If NearbyActor.IsInCombat() || NearbyActor.IsHostileToActor(akPlayer)
+                Acheron.PacifyActor(NearbyActor)
+                NearbyActor.StopCombat()
+                NearbyActor.StopCombatAlarm()
+                NearbyActor.EvaluatePackage()
+            EndIf
         EndIf
         Attempts += 1
     EndWhile
