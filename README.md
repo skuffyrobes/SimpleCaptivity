@@ -91,10 +91,22 @@ To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.ya
 ## Changelog
 
 ### v1.1.0
-* **Player Kneels and Followers Fight:** Added a protected kneeling state on defeat while active followers fight nearby hostiles. If your allies clear the threats or the standoff window runs out, you stand back up without entering captivity; if your followers fall while hostiles remain, you are taken captive.
+* Player Kneels and Followers Fight: Added a protected kneeling state on defeat while active followers fight nearby hostiles. If your allies clear the threats or the standoff window runs out, you stand back up without entering captivity; if your followers fall while hostiles remain, you are taken captive.
 * **Tether & Escape Fixes:** Added protection against duplicate location-change prompts right at the edge of a cell change and cleaned up captivity state, combat, and actor pacification when captivity ends.
 
 ### v1.1.1
-* **Edge Case Fight Back Bug:** Looking for var IsCasting instead of IsCastingDual which errored out silently
+* Edge Case Fight Back Bug: Looking for var IsCasting instead of IsCastingDual which errored out silently.
+
+### v1.2.0
+
+Fight Back: Fixed small bug in call to IsCasting and support captive fighting back against captors for freedom. Attacks cause them to immediately turn hostile.
+
+### v1.2.1
+
+Edge Case Bug Fix: In some cases previous captors after player escape remained non-hostile. Simplified script and fixed bug. OK to update on a current save.
+
+### v1.2.2
+
+Edge Case Bug Fix: Tightened guards around state when taken captive just in case something happens during util_wait period. OK to update on a current save.
 
 
