@@ -426,7 +426,7 @@ Function BreakCaptivityOnAttack(Actor akAggressor = None)
 	EndIf
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "You fought back—your captors turn on you!")
+	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "")
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
