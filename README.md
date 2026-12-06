@@ -94,4 +94,7 @@ To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.ya
 * **Player Kneels and Followers Fight:** Added a protected kneeling state on defeat while active followers fight nearby hostiles. If your allies clear the threats or the standoff window runs out, you stand back up without entering captivity; if your followers fall while hostiles remain, you are taken captive.
 * **Tether & Escape Fixes:** Added protection against duplicate location-change prompts right at the edge of a cell change and cleaned up captivity state, combat, and actor pacification when captivity ends.
 
+### v1.1.1
+* **Edge Case Fight Back Bug:** Looking for var IsCasting instead of IsCastingDual which errored out silently
+
 
