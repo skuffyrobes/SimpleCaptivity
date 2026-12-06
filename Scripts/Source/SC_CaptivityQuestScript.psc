@@ -5,8 +5,8 @@ GlobalVariable Property SC_IsPlayerCaptive Auto
 GlobalVariable Property SC_CaptivityMinutes Auto
 ObjectReference Property SC_HiddenGearChestRef Auto
 Static Property XMarker Auto
-Bool Property SC_ReturnGearOnHostileBreak = False Auto
 
+Bool Property SC_ReturnGearOnHostileBreak = False Auto
 Float Property FollowerWatchMaxSeconds = 30.0 Auto
 Float Property FollowerPollInterval = 0.5 Auto
 Float Property CombatScanRadius = 3500.0 Auto
@@ -17,6 +17,7 @@ Bool IsTethering = False
 Bool HasExpiredTimer = False
 Bool IsWatchingFollower = False
 Bool IsPlayerKneeling = False
+Bool IsEndingCaptivity = False
 Float CaptivityEndRealTime = 0.0
 Float FollowerWatchStartTime = 0.0
 Float LastTetherRealTime = 0.0
@@ -61,6 +62,7 @@ Function ReconcileCaptiveState(String asSource)
 	Int CaptiveState = SC_IsPlayerCaptive.GetValueInt()
 	Debug.Trace("[SimpleCaptivity] " + asSource + " reconciling state; captive=" + CaptiveState + " CanEscape=" + CanEscape)
 	IsTethering = False
+	IsEndingCaptivity = False
 
 	If CaptiveState != 0
 		Game.EnableFastTravel(CanEscape)
@@ -82,7 +84,7 @@ Event OnStageSet(int auiStageID, int auiItemID)
 		Return
 	EndIf
 
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 0
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 0 || IsEndingCaptivity
 		Return
 	EndIf
 
@@ -114,7 +116,6 @@ Bool Function HasFightingTeammateNearPlayer(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
-
 	Return False
 EndFunction
 
@@ -133,7 +134,6 @@ Bool Function HasHostileCombatNearPlayer(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
-
 	Return False
 EndFunction
 
@@ -153,7 +153,6 @@ Function StartPlayerKneel(Actor akPlayer)
 	If akPlayer == None || IsPlayerKneeling
 		Return
 	EndIf
-
 	IsPlayerKneeling = True
 	Game.DisablePlayerControls(True, True, False, True, False, True, True, False, 0)
 	akPlayer.SetGhost(True)
@@ -165,7 +164,6 @@ Function StopPlayerKneel(Actor akPlayer)
 		IsPlayerKneeling = False
 		Return
 	EndIf
-
 	If IsPlayerKneeling
 		Debug.SendAnimationEvent(akPlayer, "BleedoutStop")
 		akPlayer.SetGhost(False)
@@ -201,7 +199,6 @@ Function ProcessFollowerStandoffTick(Actor akPlayer)
 		Else
 			Debug.Trace("[SimpleCaptivity] Hostile threats cleared; standing player up without captivity")
 		EndIf
-
 		ResetTemporaryStandoffState(akPlayer, True)
 		akPlayer.StopCombat()
 		akPlayer.StopCombatAlarm()
@@ -220,11 +217,12 @@ Function ProcessFollowerStandoffTick(Actor akPlayer)
 	If !IsPlayerKneeling
 		StartPlayerKneel(akPlayer)
 	EndIf
+
 	RegisterForSingleUpdate(FollowerPollInterval)
 EndFunction
 
 ; ---------------------------------------------------------------------------
-; Captivity Start, Pacification & Update Loop
+; Captivity Start, Faction State & Update Loop
 ; ---------------------------------------------------------------------------
 
 Function StartCaptivity()
@@ -235,19 +233,28 @@ Function StartCaptivity()
 
 	Debug.Trace("[SimpleCaptivity] StartCaptivity BEGIN")
 	Actor PlayerRef = Game.GetPlayer()
-	ResetTemporaryStandoffState(PlayerRef, False)
+	ResetTemporaryStandoffState(PlayerRef, True)
+
+	If CaptureAnchor != None
+		CaptureAnchor.Delete()
+		CaptureAnchor = None
+	EndIf
 
 	SC_IsPlayerCaptive.SetValueInt(1)
 	CanEscape = False
 	IsTethering = False
+	IsEndingCaptivity = False
 	HasExpiredTimer = False
 	LastTetherRealTime = 0.0
+
 	Acheron.DisableProcessing(True)
 	Acheron.DisableConsequence(True)
+
 	If SC_CaptiveFaction != None
 		PlayerRef.AddToFaction(SC_CaptiveFaction)
 		PlayerRef.SetFactionRank(SC_CaptiveFaction, 0)
 	EndIf
+
 	Game.EnableFastTravel(False)
 	SendModEvent("SimpleCaptivity_OnStateChanged", "Captured", 1.0)
 	Debug.Trace("[SimpleCaptivity] Faction & ModEvent applied")
@@ -256,15 +263,16 @@ Function StartCaptivity()
 	Utility.Wait(3.0)
 	StopPlayerKneel(PlayerRef)
 
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 1 || CanEscape
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 1 || CanEscape || IsEndingCaptivity
 		Debug.Trace("[SimpleCaptivity] StartCaptivity aborted after kneel wait; captivity state changed")
+		Game.EnablePlayerControls()
 		Return
 	EndIf
 
 	Acheron.RescueActor(PlayerRef, False)
 	Acheron.PacifyActor(PlayerRef)
-	PacifyNearbyEnemies(PlayerRef)
-	Debug.Trace("[SimpleCaptivity] Player rescued & nearby enemies pacified")
+	ClearNearbyCombat(PlayerRef)
+	Debug.Trace("[SimpleCaptivity] Player rescued & nearby combat cleared")
 
 	If XMarker != None
 		CaptureAnchor = PlayerRef.PlaceAtMe(XMarker)
@@ -284,16 +292,20 @@ Function StartCaptivity()
 	CaptivityEndRealTime = Utility.GetCurrentRealTime() + (Minutes * 60.0)
 	RegisterForSingleUpdate(0.5)
 	Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
+
 	Debug.MessageBox("You have been taken captive. Your gear has been confiscated.")
 EndFunction
 
-Function PacifyNearbyEnemies(Actor akPlayer)
+Function ClearNearbyCombat(Actor akPlayer)
+	If akPlayer == None
+		Return
+	EndIf
+
 	Int Attempts = 0
 	While Attempts < 60
 		Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
 		If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead() && !NearbyActor.IsPlayerTeammate()
 			If NearbyActor.IsInCombat() || NearbyActor.IsHostileToActor(akPlayer)
-				Acheron.PacifyActor(NearbyActor)
 				NearbyActor.StopCombat()
 				NearbyActor.StopCombatAlarm()
 				NearbyActor.EvaluatePackage()
@@ -301,12 +313,13 @@ Function PacifyNearbyEnemies(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
+
 	akPlayer.StopCombat()
 	akPlayer.StopCombatAlarm()
 EndFunction
 
 Event OnUpdate()
-	If SC_IsPlayerCaptive == None
+	If SC_IsPlayerCaptive == None || IsEndingCaptivity
 		Return
 	EndIf
 
@@ -325,6 +338,7 @@ Event OnUpdate()
 		If DetectCaptiveAttack(PlayerRef)
 			Return
 		EndIf
+
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
 			HasExpiredTimer = True
 			CanEscape = True
@@ -351,20 +365,22 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 	Actor ClosestTarget = None
 	Float ClosestDist = 500.0
 	Int Attempts = 0
-	While Attempts < 25
+	While Attempts < 30
 		Actor Candidate = Game.FindRandomActorFromRef(akPlayer, 500.0)
 		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
-			Float Dist = akPlayer.GetDistance(Candidate)
-			If Dist < ClosestDist
-				ClosestDist = Dist
-				ClosestTarget = Candidate
+			If Candidate.IsHostileToActor(akPlayer) || Candidate.IsInCombat()
+				Float Dist = akPlayer.GetDistance(Candidate)
+				If Dist < ClosestDist
+					ClosestDist = Dist
+					ClosestTarget = Candidate
+				EndIf
 			EndIf
 		EndIf
 		Attempts += 1
 	EndWhile
 
 	If ClosestTarget != None
-		Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered against: " + ClosestTarget)
+		Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered against hostile/combat actor: " + ClosestTarget)
 		BreakCaptivityOnAttack(ClosestTarget)
 		Return True
 	EndIf
@@ -377,11 +393,11 @@ EndFunction
 ; ---------------------------------------------------------------------------
 
 Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
-	Debug.Trace("[SimpleCaptivity] HandleLocationChange: old=" + akOldLoc + " new=" + akNewLoc + " CanEscape=" + CanEscape)
+	Debug.Trace("[SimpleCaptivity] HandleLocationChange: old=" + akOldLoc + " new=" + akNewLoc + " CanEscape=" + CanEscape + " IsEnding=" + IsEndingCaptivity)
 	Actor PlayerRef = Game.GetPlayer()
 
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0
-		Debug.Trace("[SimpleCaptivity] Ignoring location change; player is not captive")
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || IsEndingCaptivity
+		Debug.Trace("[SimpleCaptivity] Ignoring location change; player is not captive or session is ending")
 		Return
 	EndIf
 
@@ -401,7 +417,7 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	LastTetherRealTime = NowTime
 	Utility.Wait(0.5)
 
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 		IsTethering = False
 		Return
 	EndIf
@@ -409,7 +425,7 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	If CaptureAnchor != None
 		Debug.Trace("[SimpleCaptivity] Teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
-		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape
+		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape && !IsEndingCaptivity
 			Debug.MessageBox("Your captors drag you back...")
 		EndIf
 	Else
@@ -420,32 +436,18 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 EndFunction
 
 Function BreakCaptivityOnAttack(Actor akAggressor = None)
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0
-		Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack skipped; player is not captive")
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || IsEndingCaptivity
+		Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack skipped; player is not captive or already ending")
 		Return
 	EndIf
+
+	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
 	Actor PlayerRef = Game.GetPlayer()
 	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "")
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
-EndFunction
-
-Function ReleaseNearbyPacifiedActors(Actor akPlayer)
-	If akPlayer == None
-		Return
-	EndIf
-
-	Int Attempts = 0
-	While Attempts < 60
-		Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
-		If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead()
-			Acheron.ReleaseActor(NearbyActor)
-			NearbyActor.EvaluatePackage()
-		EndIf
-		Attempts += 1
-	EndWhile
 EndFunction
 
 Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget = None, Bool abStartCombat = False)
@@ -457,6 +459,10 @@ Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget =
 		If abStartCombat && !akSpecificTarget.IsPlayerTeammate()
 			akSpecificTarget.StartCombat(akPlayer)
 		EndIf
+	EndIf
+
+	If akPlayer == None
+		Return
 	EndIf
 
 	Int Attempts = 0
@@ -481,10 +487,15 @@ Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget =
 EndFunction
 
 Function FinishCaptivity()
+	If IsEndingCaptivity
+		Debug.Trace("[SimpleCaptivity] FinishCaptivity skipped; already ending")
+		Return
+	EndIf
+
+	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] FinishCaptivity BEGIN")
 	Actor PlayerRef = Game.GetPlayer()
 	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True, True, "You have escaped captivity and recovered your gear.")
-	ReleaseNearbyPacifiedActors(PlayerRef)
 	Debug.Trace("[SimpleCaptivity] Stopping quest")
 	Self.Stop()
 EndFunction
@@ -538,4 +549,6 @@ Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEven
 			Debug.Notification(asMessage)
 		EndIf
 	EndIf
+
+	IsEndingCaptivity = False
 EndFunction
