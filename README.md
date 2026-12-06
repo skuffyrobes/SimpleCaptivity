@@ -99,14 +99,14 @@ To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.ya
 
 ### v1.2.0
 
-Fight Back: Fixed small bug in call to IsCasting and support captive fighting back against captors for freedom. Attacks cause them to immediately turn hostile.
+* Fight Back: Fixed small bug in call to IsCasting and support captive fighting back against captors for freedom. Attacks cause them to immediately turn hostile.
 
 ### v1.2.1
 
-Edge Case Bug Fix: In some cases previous captors after player escape remained non-hostile. Simplified script and fixed bug. OK to update on a current save.
+* Edge Case Bug Fix: In some cases previous captors after player escape remained non-hostile. Simplified script and fixed bug. OK to update on a current save.
 
 ### v1.2.2
 
-Edge Case Bug Fix: Tightened guards around state when taken captive just in case something happens during util_wait period. OK to update on a current save.
+* Edge Case Bug Fix: Tightened guards around state when taken captive just in case something happens during util_wait period. OK to update on a current save.
 
 
