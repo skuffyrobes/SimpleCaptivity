@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 set "DIST_DIR=.\dist\SimpleCaptivity"
-set "ZIP_NAME=SimpleCaptivity-v1.2.1.zip"
+set "ZIP_NAME=SimpleCaptivity-v1.2.2.zip"
 
 :: Set this to where Creation Kit reads/writes SimpleCaptivity.esp
 if not defined CK_ESP_PATH set "CK_ESP_PATH=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data\SimpleCaptivity.esp"
