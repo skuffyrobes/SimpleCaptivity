@@ -179,8 +179,9 @@ EndFunction
 Function ResetTemporaryStandoffState(Actor akPlayer, Bool abRestoreControls)
 	IsWatchingFollower = False
 	FollowerWatchStartTime = 0.0
+	Bool WasKneeling = IsPlayerKneeling
 	StopPlayerKneel(akPlayer)
-	If abRestoreControls
+	If abRestoreControls && !WasKneeling
 		Game.EnablePlayerControls()
 	EndIf
 EndFunction
@@ -227,6 +228,11 @@ EndFunction
 ; ---------------------------------------------------------------------------
 
 Function StartCaptivity()
+	If SC_IsPlayerCaptive == None
+		Debug.Trace("[SimpleCaptivity] StartCaptivity ABORTED: SC_IsPlayerCaptive is None")
+		Return
+	EndIf
+
 	Debug.Trace("[SimpleCaptivity] StartCaptivity BEGIN")
 	Actor PlayerRef = Game.GetPlayer()
 	ResetTemporaryStandoffState(PlayerRef, False)
@@ -249,6 +255,11 @@ Function StartCaptivity()
 	StartPlayerKneel(PlayerRef)
 	Utility.Wait(3.0)
 	StopPlayerKneel(PlayerRef)
+
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 1 || CanEscape
+		Debug.Trace("[SimpleCaptivity] StartCaptivity aborted after kneel wait; captivity state changed")
+		Return
+	EndIf
 
 	Acheron.RescueActor(PlayerRef, False)
 	Acheron.PacifyActor(PlayerRef)
@@ -390,13 +401,18 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	LastTetherRealTime = NowTime
 	Utility.Wait(0.5)
 
-	If CaptureAnchor != None && SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape
+	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape
+		IsTethering = False
+		Return
+	EndIf
+
+	If CaptureAnchor != None
 		Debug.Trace("[SimpleCaptivity] Teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
 		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape
 			Debug.MessageBox("Your captors drag you back...")
 		EndIf
-	ElseIf CaptureAnchor == None
+	Else
 		Debug.Trace("[SimpleCaptivity] WARNING: CaptureAnchor is None!")
 	EndIf
 
@@ -410,7 +426,7 @@ Function BreakCaptivityOnAttack(Actor akAggressor = None)
 	EndIf
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "Your captors turn on you!")
+	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "You fought back—your captors turn on you!")
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
@@ -446,13 +462,17 @@ Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget =
 	Int Attempts = 0
 	While Attempts < 60
 		Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
-		If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead()
-			Acheron.ReleaseActor(NearbyActor)
-			NearbyActor.StopCombat()
-			NearbyActor.StopCombatAlarm()
-			NearbyActor.EvaluatePackage()
-			If abStartCombat && !NearbyActor.IsPlayerTeammate() && (NearbyActor == akSpecificTarget || SC_CaptiveFaction == None || !NearbyActor.IsInFaction(SC_CaptiveFaction) || NearbyActor.IsHostileToActor(akPlayer))
-				NearbyActor.StartCombat(akPlayer)
+		If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead() && !NearbyActor.IsPlayerTeammate()
+			Bool InCaptorFaction = (SC_CaptiveFaction != None && NearbyActor.IsInFaction(SC_CaptiveFaction))
+			Bool ShouldRestore = (NearbyActor == akSpecificTarget) || InCaptorFaction || NearbyActor.IsHostileToActor(akPlayer) || NearbyActor.IsInCombat()
+			If ShouldRestore
+				Acheron.ReleaseActor(NearbyActor)
+				NearbyActor.StopCombat()
+				NearbyActor.StopCombatAlarm()
+				NearbyActor.EvaluatePackage()
+				If abStartCombat
+					NearbyActor.StartCombat(akPlayer)
+				EndIf
 			EndIf
 		EndIf
 		Attempts += 1
