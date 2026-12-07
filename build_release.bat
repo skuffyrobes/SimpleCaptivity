@@ -1,9 +1,10 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "DIST_DIR=.\dist\SimpleCaptivity"
 set "ZIP_NAME=SimpleCaptivity-v1.2.2.zip"
+set "EXIT_CODE=0"
 
 :: Set this to where Creation Kit reads/writes SimpleCaptivity.esp
 if not defined CK_ESP_PATH set "CK_ESP_PATH=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data\SimpleCaptivity.esp"
@@ -11,32 +12,93 @@ if not defined CK_ESP_PATH set "CK_ESP_PATH=C:\Games\Steam\steamapps\common\Skyr
 if defined CK_ESP_PATH (
     if not exist "%CK_ESP_PATH%" (
         echo ERROR: CK_ESP_PATH not found: "%CK_ESP_PATH%"
-        pause
-        exit /b 1
+        set "EXIT_CODE=1"
+        goto :Done
     )
     echo Syncing latest ESP from CK path: "%CK_ESP_PATH%"
     copy /Y "%CK_ESP_PATH%" ".\SimpleCaptivity.esp" >nul
+    if errorlevel 1 (
+        echo ERROR: Failed to copy ESP from "%CK_ESP_PATH%" to ".\SimpleCaptivity.esp"
+        set "EXIT_CODE=1"
+        goto :Done
+    )
 )
 
 if not exist ".\SimpleCaptivity.esp" (
     echo ERROR: SimpleCaptivity.esp not found in %CD%
-    pause
-    exit /b 1
+    set "EXIT_CODE=1"
+    goto :Done
 )
 
 for %%F in (".\SimpleCaptivity.esp") do echo Packaging ESP: %%~fF [%%~tF]
 
 if exist ".\dist" rmdir /s /q ".\dist"
+if errorlevel 1 (
+    echo ERROR: Failed to clean existing ".\dist" directory.
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
 mkdir "%DIST_DIR%"
+if errorlevel 1 (
+    echo ERROR: Failed to create "%DIST_DIR%".
+    set "EXIT_CODE=1"
+    goto :Done
+)
 
-copy /Y ".\SimpleCaptivity.esp" "%DIST_DIR%\" >nul
-if exist ".\Scripts" xcopy /E /I /Y ".\Scripts" "%DIST_DIR%\Scripts" >nul
-if exist ".\SKSE" xcopy /E /I /Y ".\SKSE" "%DIST_DIR%\SKSE" >nul
-if exist ".\MCM" xcopy /E /I /Y ".\MCM" "%DIST_DIR%\MCM" >nul
-if exist ".\fomod" xcopy /E /I /Y ".\fomod" "%DIST_DIR%\fomod" >nul
+call :CopyRequired ".\SimpleCaptivity.esp" "%DIST_DIR%\"
+call :CopyDirRequired ".\Scripts" "%DIST_DIR%\Scripts"
+call :CopyDirRequired ".\SKSE" "%DIST_DIR%\SKSE"
+if exist ".\fomod" (
+    xcopy /E /I /Y ".\fomod" "%DIST_DIR%\fomod" >nul
+    if errorlevel 1 (
+        echo ERROR: Failed to copy ".\fomod" to "%DIST_DIR%\fomod".
+        set "EXIT_CODE=1"
+        goto :Done
+    )
+)
 
-powershell -NoProfile -Command "Compress-Archive -Path '%DIST_DIR%\*' -DestinationPath '.\dist\%ZIP_NAME%' -Force"
+if not "%EXIT_CODE%"=="0" goto :Done
+
+powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; Compress-Archive -Path '%DIST_DIR%\*' -DestinationPath '.\dist\%ZIP_NAME%' -Force"
+if errorlevel 1 (
+    echo ERROR: Failed to create archive ".\dist\%ZIP_NAME%".
+    set "EXIT_CODE=1"
+    goto :Done
+)
 
 echo.
 echo Release archive created at %CD%\dist\%ZIP_NAME%
-pause
+
+:Done
+if not "%EXIT_CODE%"=="0" (
+    echo.
+    echo Release build failed with exit code %EXIT_CODE%.
+)
+exit /b %EXIT_CODE%
+
+:CopyRequired
+if not exist "%~1" (
+    echo ERROR: Missing required file: "%~1"
+    set "EXIT_CODE=1"
+    exit /b 0
+)
+copy /Y "%~1" "%~2" >nul
+if errorlevel 1 (
+    echo ERROR: Failed to copy "%~1" to "%~2".
+    set "EXIT_CODE=1"
+)
+exit /b 0
+
+:CopyDirRequired
+if not exist "%~1\" (
+    echo ERROR: Missing required directory: "%~1"
+    set "EXIT_CODE=1"
+    exit /b 0
+)
+xcopy /E /I /Y "%~1" "%~2" >nul
+if errorlevel 1 (
+    echo ERROR: Failed to copy directory "%~1" to "%~2".
+    set "EXIT_CODE=1"
+)
+exit /b 0

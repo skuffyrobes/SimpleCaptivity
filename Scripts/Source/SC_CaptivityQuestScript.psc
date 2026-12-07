@@ -356,7 +356,8 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 		Return False
 	EndIf
 
-	Bool IsAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
+	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
+	Bool IsAttacking = akPlayer.GetAnimationVariableBool("IsAttacking") && (IsBashing || akPlayer.GetAnimationVariableInt("WeaponState") > 0)
 	Bool IsCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft") || akPlayer.GetAnimationVariableBool("IsCastingDual")
 	If !IsAttacking && !IsCasting
 		Return False
