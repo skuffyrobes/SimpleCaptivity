@@ -113,4 +113,9 @@ To pull the latest `.esp`, compiled `.pex` scripts, `.psc` sources, Acheron `.ya
 
 * Edge Case Bug Fix: Tightened guards around state when taken captive just in case something happens during util_wait period. OK to update on a current save.
 
+### v1.3.0
+
+* Fixed bug where activate/interact (E key) made captor hostile.
+* Deprecated MCM Helper for SKI_ConfigBase in order to ESL flag the esp.
+
 
