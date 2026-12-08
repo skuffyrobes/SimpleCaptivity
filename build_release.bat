@@ -3,7 +3,7 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "DIST_DIR=.\dist\SimpleCaptivity"
-set "ZIP_NAME=SimpleCaptivity-v1.2.2.zip"
+set "ZIP_NAME=SimpleCaptivity-v1.3.0.zip"
 set "EXIT_CODE=0"
 set "TRANS_SRC=.\Interface\Translations"
 set "TRANS_DST=%DIST_DIR%\Interface\Translations"
