@@ -76,13 +76,12 @@ EndEvent
 Third-party mods can query the player's captivity state directly without adding `SimpleCaptivity.esp` as a master:
 
 * **Captive State Global (`SC_IsPlayerCaptive` — `0x000D63`):** `0` = Not captive, `1` = Currently captive.
-  ```papyrus
+```papyrus
 GlobalVariable IsCaptiveGlobal = Game.GetFormFromFile(0x000D63, "SimpleCaptivity.esp") as GlobalVariable
 If IsCaptiveGlobal && IsCaptiveGlobal.GetValueInt() == 1
     ; Player is currently captive
 EndIf
-  ```
-
+```
 * **Duration Global (`SC_CaptivityMinutes` — `0x000003`):** Float storing captivity duration in real-world minutes (1.0 to 60.0).
 * **Escape Chance Global (`SC_EscapeAttemptChance` — `0x000D6A`):** Float storing the configured percentage chance (0.0 to 40.0%) effective cap.
 ```
