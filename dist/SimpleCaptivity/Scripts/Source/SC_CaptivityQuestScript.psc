@@ -340,7 +340,7 @@ Event OnUpdate()
 		Return
 	EndIf
 
-	If SC_IsPlayerCaptive.GetValueInt() == 0
+	If SC_IsPlayerCaptive.GetValueInt() == 0 || IsEndingCaptivity
 		Return
 	EndIf
 
@@ -350,11 +350,15 @@ Event OnUpdate()
 		EndIf
 
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
+			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
+				Return
+			EndIf
+
 			HasExpiredTimer = True
 			CanEscape = True
 			Game.EnableFastTravel(True)
 			Debug.Trace("[SimpleCaptivity] OnUpdate: captivity timer expired, CanEscape = True")
-			
+
 			If SC_Msg_CaptivityExpired != None
 				SC_Msg_CaptivityExpired.Show()
 			Else
@@ -362,6 +366,7 @@ Event OnUpdate()
 			EndIf
 			Return
 		EndIf
+
 		RegisterForSingleUpdate(0.5)
 	EndIf
 EndEvent
