@@ -1,0 +1,6 @@
+$SC_ModName	Simple Captivity
+$SC_Page_General	General
+$SC_Header_CaptivitySettings	Captivity Settings
+$SC_Option_CaptivityDuration	Captivity Duration
+$SC_Help_CaptivityDuration	Set how long captivity lasts in minutes (1 to 60; default 20).
+$SC_Format_Minutes	{0} min

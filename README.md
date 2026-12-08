@@ -74,7 +74,7 @@ Third-party mods can query the player's captivity state directly without adding 
       ; Player is currently captive
   EndIf
   ```
-* **Duration Global (`SC_CaptivityMinutes` — `0x0012CA`):** Float storing the configured captivity duration in real-world minutes.
+* **Duration Global (`SC_CaptivityMinutes` — `0x000003`):** Float storing the configured captivity duration in real-world minutes.
 * **Captive Faction (`SC_CaptiveFaction`):** Applied to the player while captive and removed upon escape.
 
 ---

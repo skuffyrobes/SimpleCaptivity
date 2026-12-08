@@ -12,6 +12,12 @@ Float Property FollowerPollInterval = 0.5 Auto
 Float Property CombatScanRadius = 3500.0 Auto
 Float Property TetherCooldownSeconds = 2.0 Auto
 
+; Message records in esp for localization
+Message Property SC_Msg_CaptivityStart Auto
+Message Property SC_Msg_CaptivityExpired Auto
+Message Property SC_Msg_TetherDragBack Auto
+Message Property SC_Msg_CaptivityEnd Auto
+
 Bool CanEscape = False
 Bool IsTethering = False
 Bool HasExpiredTimer = False
@@ -293,7 +299,9 @@ Function StartCaptivity()
 	RegisterForSingleUpdate(0.5)
 	Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
 
-	Debug.MessageBox("You have been taken captive. Your gear has been confiscated.")
+	If (SC_Msg_CaptivityStart != None)
+    	SC_Msg_CaptivityStart.Show()
+	EndIf
 EndFunction
 
 Function ClearNearbyCombat(Actor akPlayer)
@@ -344,7 +352,9 @@ Event OnUpdate()
 			CanEscape = True
 			Game.EnableFastTravel(True)
 			Debug.Trace("[SimpleCaptivity] OnUpdate: captivity timer expired, CanEscape = True")
-			Debug.MessageBox("Your captors are distracted. Make a run for it!")
+			If (SC_Msg_CaptivityExpired != None)
+				SC_Msg_CaptivityExpired.Show()
+			EndIf
 			Return
 		EndIf
 		RegisterForSingleUpdate(0.5)
@@ -356,7 +366,8 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 		Return False
 	EndIf
 
-	Bool IsAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
+	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
+	Bool IsAttacking = akPlayer.GetAnimationVariableBool("IsAttacking") && (IsBashing || akPlayer.GetAnimationVariableInt("WeaponState") > 0)
 	Bool IsCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft") || akPlayer.GetAnimationVariableBool("IsCastingDual")
 	If !IsAttacking && !IsCasting
 		Return False
@@ -426,7 +437,9 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 		Debug.Trace("[SimpleCaptivity] Teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
 		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape && !IsEndingCaptivity
-			Debug.MessageBox("Your captors drag you back...")
+			If (SC_Msg_TetherDragBack != None)
+				SC_Msg_TetherDragBack.Show()
+			EndIf
 		EndIf
 	Else
 		Debug.Trace("[SimpleCaptivity] WARNING: CaptureAnchor is None!")
@@ -444,7 +457,7 @@ Function BreakCaptivityOnAttack(Actor akAggressor = None)
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "")
+	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False)
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
@@ -495,12 +508,12 @@ Function FinishCaptivity()
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] FinishCaptivity BEGIN")
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True, True, "You have escaped captivity and recovered your gear.")
+	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest")
 	Self.Stop()
 EndFunction
 
-Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEventArg, Bool abReturnGear, Bool abUseMessageBox, String asMessage)
+Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEventArg, Bool abReturnGear, Bool abShowEscapeMessage = False)
 	UnregisterForUpdate()
 	ResetTemporaryStandoffState(akPlayer, True)
 	CanEscape = False
@@ -542,12 +555,8 @@ Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEven
 		CaptureAnchor = None
 	EndIf
 
-	If asMessage != ""
-		If abUseMessageBox
-			Debug.MessageBox(asMessage)
-		Else
-			Debug.Notification(asMessage)
-		EndIf
+	If abShowEscapeMessage && SC_Msg_CaptivityEnd != None
+		SC_Msg_CaptivityEnd.Show()
 	EndIf
 
 	IsEndingCaptivity = False

@@ -5,6 +5,8 @@ cd /d "%~dp0"
 set "DIST_DIR=.\dist\SimpleCaptivity"
 set "ZIP_NAME=SimpleCaptivity-v1.2.2.zip"
 set "EXIT_CODE=0"
+set "TRANS_SRC=.\Interface\Translations"
+set "TRANS_DST=%DIST_DIR%\Interface\Translations"
 
 :: Set this to where Creation Kit reads/writes SimpleCaptivity.esp
 if not defined CK_ESP_PATH set "CK_ESP_PATH=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data\SimpleCaptivity.esp"
@@ -30,6 +32,12 @@ if not exist ".\SimpleCaptivity.esp" (
     goto :Done
 )
 
+if not exist "%TRANS_SRC%\*.txt" (
+    echo ERROR: No translation files found in "%TRANS_SRC%".
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
 for %%F in (".\SimpleCaptivity.esp") do echo Packaging ESP: %%~fF [%%~tF]
 
 if exist ".\dist" rmdir /s /q ".\dist"
@@ -42,6 +50,20 @@ if errorlevel 1 (
 mkdir "%DIST_DIR%"
 if errorlevel 1 (
     echo ERROR: Failed to create "%DIST_DIR%".
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
+mkdir "%TRANS_DST%"
+if errorlevel 1 (
+    echo ERROR: Failed to create "%TRANS_DST%".
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
+copy /Y "%TRANS_SRC%\*.txt" "%TRANS_DST%\" >nul
+if errorlevel 1 (
+    echo ERROR: Failed to copy translation files from "%TRANS_SRC%" to "%TRANS_DST%".
     set "EXIT_CODE=1"
     goto :Done
 )

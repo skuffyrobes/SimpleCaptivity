@@ -33,7 +33,7 @@ Event OnPageReset(String page)
     )
 EndEvent
 
-Event OnSliderOpen(Int option)
+Event OnOptionSliderOpen(Int option)
     If (option == _captivityDurationOid)
         SetSliderDialogStartValue(_captivityDurationValue)
         SetSliderDialogDefaultValue(CaptivityMinutesDefault)
@@ -42,7 +42,7 @@ Event OnSliderOpen(Int option)
     EndIf
 EndEvent
 
-Event OnSliderAccept(Int option, Float value)
+Event OnOptionSliderAccept(Int option, Float value)
     If (option == _captivityDurationOid)
         Float clampedMinutes = ClampMinutes(value)
         _captivityDurationValue = clampedMinutes

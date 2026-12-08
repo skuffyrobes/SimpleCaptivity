@@ -2,7 +2,7 @@
 <fomod>
   <Name>Simple Captivity</Name>
   <Author>skuffyrobes</Author>
-  <Version>1.0.0</Version>
+  <Version>1.3.0</Version>
   <Website>https://github.com/skuffyrobes/SimpleCaptivity</Website>
   <Description>An Acheron consequence add-on that triggers a lightweight, timed captivity scenario when defeated by human enemies.</Description>
 </fomod>
