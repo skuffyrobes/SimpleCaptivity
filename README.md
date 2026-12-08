@@ -1,6 +1,6 @@
 # Simple Captivity
 
-An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, warlocks, and Forsworn). The mod is available for download on [Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/174401).
+An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, necromancers, or Forsworn). Available on [Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/174401).
 
 ## Features
 
@@ -26,7 +26,7 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 
 - **MCM Menu (Recommended):** Open **System > Mod Configuration > Simple Captivity** to adjust:
   - **Captivity Duration (Minutes):** `1` to `60` minutes (defaults to `20`).
-  - **Escape Attempt Chance (%):** `0` to `100` percent (defaults to `25`).
+  - **Escape Attempt Chance:** `0%` to `40%` percent (defaults to `25%`).
 - **Console Fallback:** Open the console (`~`) and run:
   ```text
   set SC_CaptivityMinutes to 20
@@ -45,8 +45,8 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 
 | `strArg` (`String`) | `numArg` (`Float`) | `sender` (`Form`) | When Fired |
 | --- | --- | --- | --- |
-| `"Captured"` | `1.0` | `SC_CaptivityQuest` | Fired immediately when the player is defeated and taken captive. |
-| `"EscapeFailed"` | `2.0` | `SC_CaptivityQuest` | Fired when the player attempts to leave before the timer expires, fails the early escape roll, and is dragged back to `CaptureAnchor`. |
+| `"Captured"` | `1.0` | `SC_CaptivityQuest` | Fired when the player is defeated and taken captive. |
+| `"EscapeFailed"` | `2.0` | `SC_CaptivityQuest` | Fired when the player tries to leave before the timer expires, does not escape early (dice roll fails or escape chance is set to 0%), and is moved back to `CaptureAnchor`. |
 | `"Escaped"` | `0.0` | `SC_CaptivityQuest` | Fired when captivity ends via escape (early roll or after the timer expires) and gear is returned. |
 
 *Note: Breaking captivity by fighting back cleans up captivity state and restores hostility without firing a `SendModEvent`.*
@@ -57,17 +57,17 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 Scriptname MyMod_CaptivityListener extends Quest
 
 Event OnInit()
-    RegisterForModEvent("SimpleCaptivity_OnStateChanged", "OnSimpleCaptivityStateChanged")
+	RegisterForModEvent("SimpleCaptivity_OnStateChanged", "OnSimpleCaptivityStateChanged")
 EndEvent
 
 Event OnSimpleCaptivityStateChanged(String asEventName, String asState, Float afValue, Form akSender)
-    If asState == "Captured" && afValue == 1.0
-        ; Player was just taken captive
-    ElseIf asState == "EscapeFailed" && afValue == 2.0
-        ; Player failed an early escape roll and was dragged back to the capture spot
-    ElseIf asState == "Escaped" && afValue == 0.0
-        ; Player escaped captivity and recovered their gear
-    EndIf
+	If asState == "Captured" && afValue == 1.0
+		; Player was just taken captive
+	ElseIf asState == "EscapeFailed" && afValue == 2.0
+		; Player was returned to CaptureAnchor after a failed or 0%-chance early escape check
+	ElseIf asState == "Escaped" && afValue == 0.0
+		; Player escaped captivity and recovered gear
+	EndIf
 EndEvent
 ```
 
@@ -82,12 +82,13 @@ If IsCaptiveGlobal && IsCaptiveGlobal.GetValueInt() == 1
     ; Player is currently captive
 EndIf
   ```
-* **Duration Global (`SC_CaptivityMinutes` — `0x000003`):** Float storing the configured captivity duration in real-world minutes.
-* **Escape Global Chance (`SC_EscapeAttemptChance` — `0x000D6A`):** Float storing the configured percentage chance (0.0–100.0) to escape early when leaving the capture location.
+
+* **Duration Global (`SC_CaptivityMinutes` — `0x000003`):** Float storing captivity duration in real-world minutes (1.0 to 60.0).
+* **Escape Chance Global (`SC_EscapeAttemptChance` — `0x000D6A`):** Float storing the configured percentage chance (0.0 to 40.0%) effective cap.
 ```
 GlobalVariable EscapeChanceGlobal = Game.GetFormFromFile(0x000D6A, "SimpleCaptivity.esp") as GlobalVariable
 ```
-* **Captive Faction (`SC_CaptiveFaction`):** Applied to the player while captive and removed upon escape.
+* **Captive Faction (`SC_CaptiveFaction`):** Applied to the player while captive and removed when captivity ends.
 
 ---
 
@@ -102,9 +103,29 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 
 ## Changelog
 
-### v1.0.0   
+### v1.3.0
 
-Initial release.   
+Replaced MCM Helper with a native SkyUI `SKI_ConfigBase` MCM (`SC_MCMScript`) and flagged SimpleCaptivity.esp as ESL.
+
+Added `SC_EscapeAttemptChance` (default 25%, clamped to 40%) for early escape rolls on location change, firing `SimpleCaptivity_OnStateChanged` with "EscapeFailed" (2.0) when dragged back to CaptureAnchor and "Escaped" (0.0) on escape.
+
+Moved player-facing notifications into ESP Message records and SkyUI translation files (Interface/Translations/SimpleCaptivity_ENGLISH.txt) for translator support.
+
+### v1.2.2
+
+Edge Case Bug Fix: Tightened state guards when taken captive during the util_wait period. Safe to update on an existing save.
+
+### v1.2.1
+
+Edge Case Bug Fix: Fixed an issue where previous captors remained non-hostile after player escape. Simplified script logic. Safe to update on an existing save.
+
+### v1.2.0
+
+Fight Back: Support captive fighting back against captors for freedom. Attacks cause them to immediately turn hostile.
+
+### v1.1.1
+
+Edge Case Bug: Fixed variable lookup (IsCasting instead of IsCastingDual), which previously errored out silently.
 
 ### v1.1.0   
 
@@ -112,30 +133,6 @@ Player Kneels and Followers Fight: Added a protected kneeling state on defeat wh
 
 Tether & Escape Fixes: Added protection against duplicate location-change prompts right at the edge of a cell change and cleaned up captivity state, combat, and actor pacification when captivity ends.   
 
-### v1.1.1
+### v1.0.0   
 
-Edge Case Bug: Fixed variable lookup (IsCasting instead of IsCastingDual), which previously errored out silently.
-
-### v1.2.0
-
-Fight Back: Support captive fighting back against captors for freedom. Attacks cause them to immediately turn hostile.
-
-### v1.2.1
-
-Edge Case Bug Fix: Fixed an issue where previous captors remained non-hostile after player escape. Simplified script logic. Safe to update on an existing save.
-
-### v1.2.2
-
-Edge Case Bug Fix: Tightened state guards when taken captive during the util_wait period. Safe to update on an existing save.
-
-### v1.3.0
-
-Fixed a bug where pressing Activate/Interact (E key) falsely triggered DetectCaptiveAttack and turned captors hostile.
-
-Deprecated MCM Helper in favor of native SkyUI SKI_ConfigBase and ESL-flagged SimpleCaptivity.esp.
-
-Added configurable early escape attempt chance (SC_EscapeAttemptChance, default 25%) when leaving the capture location before the timer expires, firing `SimpleCaptivity_OnStateChanged` with arg `Escape_Failed` on failed attempts.
-
-Moved hardcoded player-facing notifications into ESP Message records and SkyUI translation files (Interface/Translations/SimpleCaptivity_ENGLISH.txt) for translator support.
-
-
+Initial release.
