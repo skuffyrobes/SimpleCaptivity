@@ -3,6 +3,7 @@ Scriptname SC_CaptivityQuestScript extends Quest
 Faction Property SC_CaptiveFaction Auto
 GlobalVariable Property SC_IsPlayerCaptive Auto
 GlobalVariable Property SC_CaptivityMinutes Auto
+GlobalVariable Property SC_EscapeAttemptChance Auto
 ObjectReference Property SC_HiddenGearChestRef Auto
 Static Property XMarker Auto
 
@@ -11,6 +12,11 @@ Float Property FollowerWatchMaxSeconds = 30.0 Auto
 Float Property FollowerPollInterval = 0.5 Auto
 Float Property CombatScanRadius = 3500.0 Auto
 Float Property TetherCooldownSeconds = 2.0 Auto
+
+Message Property SC_Msg_CaptivityStart Auto
+Message Property SC_Msg_CaptivityExpired Auto
+Message Property SC_Msg_TetherDragBack Auto
+Message Property SC_Msg_CaptivityEnd Auto
 
 Bool CanEscape = False
 Bool IsTethering = False
@@ -293,7 +299,11 @@ Function StartCaptivity()
 	RegisterForSingleUpdate(0.5)
 	Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
 
-	Debug.MessageBox("You have been taken captive. Your gear has been confiscated.")
+	If SC_Msg_CaptivityStart != None
+		SC_Msg_CaptivityStart.Show()
+	Else
+		Debug.MessageBox("You have been taken captive. Your gear has been confiscated.")
+	EndIf
 EndFunction
 
 Function ClearNearbyCombat(Actor akPlayer)
@@ -344,7 +354,12 @@ Event OnUpdate()
 			CanEscape = True
 			Game.EnableFastTravel(True)
 			Debug.Trace("[SimpleCaptivity] OnUpdate: captivity timer expired, CanEscape = True")
-			Debug.MessageBox("Your captors are distracted. Make a run for it!")
+			
+			If SC_Msg_CaptivityExpired != None
+				SC_Msg_CaptivityExpired.Show()
+			Else
+				Debug.MessageBox("Your captors are distracted. Make a run for it!")
+			EndIf
 			Return
 		EndIf
 		RegisterForSingleUpdate(0.5)
@@ -423,11 +438,38 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 		Return
 	EndIf
 
+	Float Chance = 0.0
+	If SC_EscapeAttemptChance != None
+		Chance = SC_EscapeAttemptChance.GetValue()
+	EndIf
+
+	If Chance < 0.0
+		Chance = 0.0
+	ElseIf Chance > 100.0
+		Chance = 100.0
+	EndIf
+
+	If Chance > 0.0
+		Float Roll = Utility.RandomFloat(0.0, 100.0)
+		Debug.Trace("[SimpleCaptivity] Early escape roll=" + Roll + " vs chance=" + Chance)
+		If Roll <= Chance
+			Debug.Trace("[SimpleCaptivity] Early escape succeeded; calling FinishCaptivity")
+			IsTethering = False
+			FinishCaptivity()
+			Return
+		EndIf
+	EndIf
+
 	If CaptureAnchor != None
-		Debug.Trace("[SimpleCaptivity] Teleporting player back to CaptureAnchor")
+		Debug.Trace("[SimpleCaptivity] Early escape failed or disabled; teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
+		SendModEvent("SimpleCaptivity_OnDraggedBack", "DraggedBack", 0.0)
 		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape && !IsEndingCaptivity
-			Debug.MessageBox("Your captors drag you back...")
+			If SC_Msg_TetherDragBack != None
+				SC_Msg_TetherDragBack.Show()
+			Else
+				Debug.MessageBox("Your captors drag you back...")
+			EndIf
 		EndIf
 	Else
 		Debug.Trace("[SimpleCaptivity] WARNING: CaptureAnchor is None!")
@@ -445,7 +487,7 @@ Function BreakCaptivityOnAttack(Actor akAggressor = None)
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak, False, "")
+	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak)
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
@@ -496,12 +538,19 @@ Function FinishCaptivity()
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] FinishCaptivity BEGIN")
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True, True, "You have escaped captivity and recovered your gear.")
+	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True)
+
+	If SC_Msg_CaptivityEnd != None
+		SC_Msg_CaptivityEnd.Show()
+	Else
+		Debug.MessageBox("You have escaped captivity and recovered your gear.")
+	EndIf
+
 	Debug.Trace("[SimpleCaptivity] Stopping quest")
 	Self.Stop()
 EndFunction
 
-Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEventArg, Bool abReturnGear, Bool abUseMessageBox, String asMessage)
+Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEventArg, Bool abReturnGear)
 	UnregisterForUpdate()
 	ResetTemporaryStandoffState(akPlayer, True)
 	CanEscape = False
@@ -541,14 +590,6 @@ Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEven
 	If CaptureAnchor != None
 		CaptureAnchor.Delete()
 		CaptureAnchor = None
-	EndIf
-
-	If asMessage != ""
-		If abUseMessageBox
-			Debug.MessageBox(asMessage)
-		Else
-			Debug.Notification(asMessage)
-		EndIf
 	EndIf
 
 	IsEndingCaptivity = False

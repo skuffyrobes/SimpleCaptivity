@@ -3,6 +3,7 @@ Scriptname SC_CaptivityQuestScript extends Quest
 Faction Property SC_CaptiveFaction Auto
 GlobalVariable Property SC_IsPlayerCaptive Auto
 GlobalVariable Property SC_CaptivityMinutes Auto
+GlobalVariable Property SC_EscapeAttemptChance Auto
 ObjectReference Property SC_HiddenGearChestRef Auto
 Static Property XMarker Auto
 
