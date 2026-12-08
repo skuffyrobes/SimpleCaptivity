@@ -7,7 +7,7 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 - **Seamless Defeat Transition:** On defeat in combat, your captors stand down, fast travel is disabled, and all non-quest items (including equipped gear) are confiscated into a hidden storage container.
 - **Location Tethering & Early Escape Chance:** Attempting to leave the capture location before your timer expires rolls against a configurable early escape chance (default: **25%**). If the roll succeeds, you slip away early and recover your gear; if it fails, your captors drag you back to your capture spot.
 - **Timed Escape & Gear Recovery:** Once the real-time captivity timer expires (default: **20 minutes**), a pop-up alerts you that your captors are distracted. Run far enough away from the capture location to escape and recover all confiscated gear.
-- **Native SkyUI MCM & ESL Flagged:** Configure captivity duration (**1–60 minutes**) and early escape chance (**0–100%**) in-game via SkyUI's Mod Configuration Menu without requiring MCM Helper, allowing `SimpleCaptivity.esp` to be ESL-flagged (`FE` light plugin).
+- **Native SkyUI MCM & ESL Flagged:** Configure captivity duration (**1–60 minutes**) and early escape chance (**0 to 40%**) in-game via SkyUI's Mod Configuration Menu without requiring MCM Helper, allowing `SimpleCaptivity.esp` to be ESL-flagged (`FE` light plugin).
 - **Translator-Friendly Localization:** All player-facing pop-ups and MCM strings use ESP Message records and SkyUI translation files (`Interface/Translations/SimpleCaptivity_<LANGUAGE>.txt`).
 
 ## Requirements
@@ -26,7 +26,7 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 
 - **MCM Menu (Recommended):** Open **System > Mod Configuration > Simple Captivity** to adjust:
   - **Captivity Duration (Minutes):** `1` to `60` minutes (defaults to `20`).
-  - **Escape Attempt Chance:** `0%` to `40%` percent (defaults to `25%`).
+  - **Escape Attempt Chance:** `0%` to `40%` (defaults to `25%`).
 - **Console Fallback:** Open the console (`~`) and run:
   ```text
   set SC_CaptivityMinutes to 20
@@ -78,17 +78,21 @@ EndEvent
 Third-party mods can query the player's captivity state directly without adding `SimpleCaptivity.esp` as a master:
 
 * **Captive State Global (`SC_IsPlayerCaptive` — `0x000D63`):** `0` = Not captive, `1` = Currently captive.
+
 ```papyrus
 GlobalVariable IsCaptiveGlobal = Game.GetFormFromFile(0x000D63, "SimpleCaptivity.esp") as GlobalVariable
 If IsCaptiveGlobal && IsCaptiveGlobal.GetValueInt() == 1
     ; Player is currently captive
 EndIf
 ```
+
 * **Duration Global (`SC_CaptivityMinutes` — `0x000003`):** Float storing captivity duration in real-world minutes (1.0 to 60.0).
 * **Escape Chance Global (`SC_EscapeAttemptChance` — `0x000D6A`):** Float storing the configured percentage chance (0.0 to 40.0%) effective cap.
-```
+
+``` papyrus
 GlobalVariable EscapeChanceGlobal = Game.GetFormFromFile(0x000D6A, "SimpleCaptivity.esp") as GlobalVariable
 ```
+
 * **Captive Faction (`SC_CaptiveFaction`):** Applied to the player while captive and removed when captivity ends.
 
 ---
@@ -106,11 +110,11 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 
 ### v1.3.0
 
-Replaced MCM Helper with a native SkyUI `SKI_ConfigBase` MCM (`SC_MCMScript`) and flagged SimpleCaptivity.esp as ESL.
+- Replaced MCM Helper with a native SkyUI `SKI_ConfigBase` MCM (`SC_MCMScript`) and flagged SimpleCaptivity.esp as ESL.
 
-Added `SC_EscapeAttemptChance` (default 25%, clamped to 40%) for early escape rolls on location change, firing `SimpleCaptivity_OnStateChanged` with "EscapeFailed" (2.0) when dragged back to CaptureAnchor and "Escaped" (0.0) on escape.
+- Added `SC_EscapeAttemptChance` (default 25%, clamped to 40%) for early escape rolls on location change, firing `SimpleCaptivity_OnStateChanged` with "EscapeFailed" (2.0) when dragged back to CaptureAnchor and "Escaped" (0.0) on escape.
 
-Moved player-facing notifications into ESP Message records and SkyUI translation files (Interface/Translations/SimpleCaptivity_ENGLISH.txt) for translator support.
+- Moved player-facing notifications into ESP Message records and SkyUI translation files (Interface/Translations/SimpleCaptivity_ENGLISH.txt) for translator support.
 
 ### v1.2.2
 
