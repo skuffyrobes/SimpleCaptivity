@@ -392,12 +392,15 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 		Return False
 	EndIf
 
-	; WeaponState: 0 = sheathed, 1 = wanting to draw, 2 = drawn, 3 = wanting to sheathe, 4 = sheathed
-	Int WeaponState = akPlayer.GetAnimationVariableInt("WeaponState")
 	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
 	Bool RawAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
-	Bool IsWeaponAttack = RawAttacking && (IsBashing || WeaponState == 2)
-	Bool IsSpellCasting = akPlayer.GetAnimationVariableBool("IsCastingDual") || akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft")
+	Int WeaponState = 0
+	If akPlayer.IsWeaponDrawn() || RawAttacking || IsBashing
+		WeaponState = akPlayer.GetAnimationVariableInt("WeaponState")
+	EndIf
+
+	Bool IsWeaponAttack = RawAttacking && (IsBashing || akPlayer.IsWeaponDrawn() || WeaponState == 2)
+	Bool IsSpellCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft")
 
 	If !IsWeaponAttack && !IsSpellCasting
 		Return False
@@ -409,7 +412,7 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 	While Attempts < 30
 		Actor Candidate = Game.FindRandomActorFromRef(akPlayer, 500.0)
 		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
-			If Candidate.IsHostileToActor(akPlayer)
+			If Candidate.IsHostileToActor(akPlayer) || Candidate.IsInCombat()
 				Float Dist = akPlayer.GetDistance(Candidate)
 				If Dist < ClosestDist
 					ClosestDist = Dist
@@ -421,7 +424,7 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 	EndWhile
 
 	If ClosestTarget != None
-		Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered against hostile actor: " + ClosestTarget + " | RawAttacking=" + RawAttacking + " WeaponState=" + WeaponState + " IsBashing=" + IsBashing + " IsSpellCasting=" + IsSpellCasting)
+		Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered against hostile/combat actor: " + ClosestTarget)
 		BreakCaptivityOnAttack(ClosestTarget)
 		Return True
 	EndIf
