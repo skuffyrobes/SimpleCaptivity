@@ -50,7 +50,7 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 | `"Escaped"` | `0.0` | `SC_CaptivityQuest` | Fired when captivity ends via escape (early roll or after the timer expires) and gear is returned. |
 
 Note: Breaking captivity by fighting back cleans up captivity state and restores hostility without firing a `SendModEvent`. If the captive is 
-defeated a second time, any gear they picked up during captivity is added to what' already in the confiscated store. Everything confiscated is 
+defeated a second time, any gear they picked up during captivity is added to what's already in the confiscated store. Everything confiscated is 
 returned upon escape.
 
 ### Example Listener Script (Papyrus)
