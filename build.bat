@@ -2,32 +2,43 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
+set "SKYRIM_DATA=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data"
+set "CK_ESP_PATH=%SKYRIM_DATA%\SimpleCaptivity.esp"
+set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_MCMScript QF_SC_CaptivityQuest_02000D61"
 set "DIST_DIR=.\dist\SimpleCaptivity"
 set "ZIP_NAME=SimpleCaptivity-v1.3.0.zip"
-set "EXIT_CODE=0"
 set "TRANS_SRC=.\Interface\Translations"
 set "TRANS_DST=%DIST_DIR%\Interface\Translations"
+set "EXIT_CODE=0"
 
-:: Set this to where Creation Kit reads/writes SimpleCaptivity.esp
-if not defined CK_ESP_PATH set "CK_ESP_PATH=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data\SimpleCaptivity.esp"
-
-if defined CK_ESP_PATH (
-    if not exist "%CK_ESP_PATH%" (
-        echo ERROR: CK_ESP_PATH not found: "%CK_ESP_PATH%"
-        set "EXIT_CODE=1"
-        goto :Done
-    )
-    echo Syncing latest ESP from CK path: "%CK_ESP_PATH%"
-    copy /Y "%CK_ESP_PATH%" ".\SimpleCaptivity.esp" >nul
-    if errorlevel 1 (
-        echo ERROR: Failed to copy ESP from "%CK_ESP_PATH%" to ".\SimpleCaptivity.esp"
-        set "EXIT_CODE=1"
-        goto :Done
-    )
+if not exist "%SKYRIM_DATA%\" (
+    echo ERROR: Skyrim Data folder not found: "%SKYRIM_DATA%"
+    goto :Done
 )
 
-if not exist ".\SimpleCaptivity.esp" (
-    echo ERROR: SimpleCaptivity.esp not found in %CD%
+if not exist ".\Scripts" mkdir ".\Scripts"
+if errorlevel 1 (
+    echo ERROR: Failed to create ".\Scripts".
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
+echo Pulling compiled .pex scripts from "%SKYRIM_DATA%\Scripts"...
+for %%S in (%SCRIPTS%) do (
+    call :CopyRequired "%SKYRIM_DATA%\Scripts\%%S.pex" ".\Scripts\"
+)
+if not "%EXIT_CODE%"=="0" goto :Done
+
+if not exist "%CK_ESP_PATH%" (
+    echo ERROR: CK_ESP_PATH not found: "%CK_ESP_PATH%"
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
+echo Syncing latest ESP from CK path: "%CK_ESP_PATH%"
+copy /Y "%CK_ESP_PATH%" ".\SimpleCaptivity.esp" >nul
+if errorlevel 1 (
+    echo ERROR: Failed to copy ESP from "%CK_ESP_PATH%" to ".\SimpleCaptivity.esp"
     set "EXIT_CODE=1"
     goto :Done
 )
@@ -107,7 +118,7 @@ if not exist "%~1" (
 )
 copy /Y "%~1" "%~2" >nul
 if errorlevel 1 (
-    echo ERROR: Failed to copy "%~1" to "%~2".
+    echo ERROR: Failed to copy "%~1" to "%~2"
     set "EXIT_CODE=1"
 )
 exit /b 0
