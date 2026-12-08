@@ -18,15 +18,27 @@ Message Property SC_Msg_CaptivityExpired Auto
 Message Property SC_Msg_TetherDragBack Auto
 Message Property SC_Msg_CaptivityEnd Auto
 
+String Property EVENT_ON_STATE_CHANGED = "SimpleCaptivity_OnStateChanged" AutoReadOnly
+String Property ARG_CAPTURED = "Captured" AutoReadOnly
+String Property ARG_ESCAPE_FAILED = "EscapeFailed" AutoReadOnly
+String Property ARG_ESCAPED = "Escaped" AutoReadOnly
+String Property ARG_FOUGHT_BACK = "FoughtBack" AutoReadOnly
+
+Float Property VAL_CAPTURED = 1.0 AutoReadOnly
+Float Property VAL_ESCAPED = 0.0 AutoReadOnly
+Float Property VAL_ESCAPE_FAILED = 2.0 AutoReadOnly
+
 Bool CanEscape = False
 Bool IsTethering = False
 Bool HasExpiredTimer = False
 Bool IsWatchingFollower = False
 Bool IsPlayerKneeling = False
 Bool IsEndingCaptivity = False
+
 Float CaptivityEndRealTime = 0.0
 Float FollowerWatchStartTime = 0.0
 Float LastTetherRealTime = 0.0
+
 ObjectReference CaptureAnchor
 
 ; ---------------------------------------------------------------------------
@@ -67,6 +79,7 @@ Function ReconcileCaptiveState(String asSource)
 
 	Int CaptiveState = SC_IsPlayerCaptive.GetValueInt()
 	Debug.Trace("[SimpleCaptivity] " + asSource + " reconciling state; captive=" + CaptiveState + " CanEscape=" + CanEscape)
+
 	IsTethering = False
 	IsEndingCaptivity = False
 
@@ -122,6 +135,7 @@ Bool Function HasFightingTeammateNearPlayer(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
+
 	Return False
 EndFunction
 
@@ -140,6 +154,7 @@ Bool Function HasHostileCombatNearPlayer(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
+
 	Return False
 EndFunction
 
@@ -159,6 +174,7 @@ Function StartPlayerKneel(Actor akPlayer)
 	If akPlayer == None || IsPlayerKneeling
 		Return
 	EndIf
+
 	IsPlayerKneeling = True
 	Game.DisablePlayerControls(True, True, False, True, False, True, True, False, 0)
 	akPlayer.SetGhost(True)
@@ -170,6 +186,7 @@ Function StopPlayerKneel(Actor akPlayer)
 		IsPlayerKneeling = False
 		Return
 	EndIf
+
 	If IsPlayerKneeling
 		Debug.SendAnimationEvent(akPlayer, "BleedoutStop")
 		akPlayer.SetGhost(False)
@@ -262,7 +279,7 @@ Function StartCaptivity()
 	EndIf
 
 	Game.EnableFastTravel(False)
-	SendModEvent("SimpleCaptivity_OnStateChanged", "Captured", 1.0)
+	SendModEvent(EVENT_ON_STATE_CHANGED, ARG_CAPTURED, VAL_CAPTURED)
 	Debug.Trace("[SimpleCaptivity] Faction & ModEvent applied")
 
 	StartPlayerKneel(PlayerRef)
@@ -295,6 +312,7 @@ Function StartCaptivity()
 			Minutes = 5.0
 		EndIf
 	EndIf
+
 	CaptivityEndRealTime = Utility.GetCurrentRealTime() + (Minutes * 60.0)
 	RegisterForSingleUpdate(0.5)
 	Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
@@ -353,12 +371,10 @@ Event OnUpdate()
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
 			EndIf
-
 			HasExpiredTimer = True
 			CanEscape = True
 			Game.EnableFastTravel(True)
 			Debug.Trace("[SimpleCaptivity] OnUpdate: captivity timer expired, CanEscape = True")
-
 			If SC_Msg_CaptivityExpired != None
 				SC_Msg_CaptivityExpired.Show()
 			Else
@@ -379,6 +395,7 @@ Bool Function DetectCaptiveAttack(Actor akPlayer)
 	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
 	Bool IsAttacking = akPlayer.GetAnimationVariableBool("IsAttacking") && (IsBashing || akPlayer.GetAnimationVariableInt("WeaponState") > 0)
 	Bool IsCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft") || akPlayer.GetAnimationVariableBool("IsCastingDual")
+
 	If !IsAttacking && !IsCasting
 		Return False
 	EndIf
@@ -415,8 +432,8 @@ EndFunction
 
 Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	Debug.Trace("[SimpleCaptivity] HandleLocationChange: old=" + akOldLoc + " new=" + akNewLoc + " CanEscape=" + CanEscape + " IsEnding=" + IsEndingCaptivity)
-	Actor PlayerRef = Game.GetPlayer()
 
+	Actor PlayerRef = Game.GetPlayer()
 	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || IsEndingCaptivity
 		Debug.Trace("[SimpleCaptivity] Ignoring location change; player is not captive or session is ending")
 		Return
@@ -436,8 +453,8 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 
 	IsTethering = True
 	LastTetherRealTime = NowTime
-	Utility.Wait(0.5)
 
+	Utility.Wait(0.5)
 	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 		IsTethering = False
 		Return
@@ -447,11 +464,10 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	If SC_EscapeAttemptChance != None
 		Chance = SC_EscapeAttemptChance.GetValue()
 	EndIf
-
 	If Chance < 0.0
 		Chance = 0.0
-	ElseIf Chance > 100.0
-		Chance = 100.0
+	ElseIf Chance > 40.0
+		Chance = 40.0
 	EndIf
 
 	If Chance > 0.0
@@ -468,7 +484,7 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	If CaptureAnchor != None
 		Debug.Trace("[SimpleCaptivity] Early escape failed or disabled; teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
-		SendModEvent("SimpleCaptivity_OnDraggedBack", "DraggedBack", 0.0)
+		SendModEvent(EVENT_ON_STATE_CHANGED, ARG_ESCAPE_FAILED, VAL_ESCAPE_FAILED)
 		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape && !IsEndingCaptivity
 			If SC_Msg_TetherDragBack != None
 				SC_Msg_TetherDragBack.Show()
@@ -491,9 +507,11 @@ Function BreakCaptivityOnAttack(Actor akAggressor = None)
 
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
+
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Attacked", 0.0, SC_ReturnGearOnHostileBreak)
+	EndCaptivitySession(PlayerRef, ARG_FOUGHT_BACK, SC_ReturnGearOnHostileBreak)
 	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
+
 	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
 	Self.Stop()
 EndFunction
@@ -531,6 +549,7 @@ Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget =
 		EndIf
 		Attempts += 1
 	EndWhile
+
 	akPlayer.EvaluatePackage()
 EndFunction
 
@@ -542,8 +561,9 @@ Function FinishCaptivity()
 
 	IsEndingCaptivity = True
 	Debug.Trace("[SimpleCaptivity] FinishCaptivity BEGIN")
+
 	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, "Escaped", 0.0, True)
+	EndCaptivitySession(PlayerRef, ARG_ESCAPED, True)
 
 	If SC_Msg_CaptivityEnd != None
 		SC_Msg_CaptivityEnd.Show()
@@ -555,9 +575,10 @@ Function FinishCaptivity()
 	Self.Stop()
 EndFunction
 
-Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEventArg, Bool abReturnGear)
+Function EndCaptivitySession(Actor akPlayer, String asStateName, Bool abReturnGear)
 	UnregisterForUpdate()
 	ResetTemporaryStandoffState(akPlayer, True)
+
 	CanEscape = False
 	IsTethering = False
 	HasExpiredTimer = False
@@ -589,8 +610,13 @@ Function EndCaptivitySession(Actor akPlayer, String asStateName, Float afModEven
 	Acheron.DisableConsequence(False)
 	Acheron.DisableProcessing(False)
 	Game.EnableFastTravel(True)
-	SendModEvent("SimpleCaptivity_OnStateChanged", asStateName, afModEventArg)
-	Debug.Trace("[SimpleCaptivity] State ended (" + asStateName + ") & ModEvent sent")
+
+	If asStateName == ARG_ESCAPED
+		SendModEvent(EVENT_ON_STATE_CHANGED, asStateName, VAL_ESCAPED)
+		Debug.Trace("[SimpleCaptivity] State ended (" + asStateName + ") & ModEvent sent")
+	Else
+		Debug.Trace("[SimpleCaptivity] State ended (" + asStateName + ") without ModEvent")
+	EndIf
 
 	If CaptureAnchor != None
 		CaptureAnchor.Delete()

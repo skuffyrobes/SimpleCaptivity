@@ -4,7 +4,8 @@ GlobalVariable Property SC_CaptivityMinutes Auto
 GlobalVariable Property SC_EscapeAttemptChance Auto
 
 Float Property CaptivityMinutesDefault = 20.0 AutoReadOnly
-Float Property EscapeAttemptChanceDefault = 25.0 AutoReadOnly
+Float Property EscapeChanceDefault = 25.0 AutoReadOnly
+Float Property EscapeChanceMax = 40.0 AutoReadOnly
 
 Int _captivityDurationOid = -1
 Float _captivityDurationValue = 20.0
@@ -55,8 +56,8 @@ Event OnOptionSliderOpen(Int option)
 		SetSliderDialogInterval(1.0)
 	ElseIf (option == _escapeChanceOid)
 		SetSliderDialogStartValue(_escapeChanceValue)
-		SetSliderDialogDefaultValue(EscapeAttemptChanceDefault)
-		SetSliderDialogRange(0.0, 100.0)
+		SetSliderDialogDefaultValue(EscapeChanceDefault)
+		SetSliderDialogRange(0.0, EscapeChanceMax)
 		SetSliderDialogInterval(5.0)
 	EndIf
 EndEvent
@@ -93,11 +94,11 @@ Event OnOptionDefault(Int option)
 		EndIf
 		SetSliderOptionValue(_captivityDurationOid, CaptivityMinutesDefault, "{0} min")
 	ElseIf (option == _escapeChanceOid)
-		_escapeChanceValue = EscapeAttemptChanceDefault
+		_escapeChanceValue = EscapeChanceDefault
 		If (SC_EscapeAttemptChance != None)
-			SC_EscapeAttemptChance.SetValue(EscapeAttemptChanceDefault)
+			SC_EscapeAttemptChance.SetValue(EscapeChanceDefault)
 		EndIf
-		SetSliderOptionValue(_escapeChanceOid, EscapeAttemptChanceDefault, "{0}%")
+		SetSliderOptionValue(_escapeChanceOid, EscapeChanceDefault, "{0}%")
 	EndIf
 EndEvent
 
@@ -105,7 +106,7 @@ Event OnOptionHighlight(Int option)
 	If (option == _captivityDurationOid)
 		SetInfoText("How long captivity lasts before escape unlocks (1 to 60 min; default 20).")
 	ElseIf (option == _escapeChanceOid)
-		SetInfoText("Odds of slipping free early when changing locations before the timer ends (0% to 100%; default 25%).")
+		SetInfoText("Odds of slipping free early when changing locations before the timer ends (0% to 40%; default 25%).")
 	EndIf
 EndEvent
 
@@ -119,7 +120,7 @@ Function SyncFromGlobal()
 	If (SC_EscapeAttemptChance != None)
 		_escapeChanceValue = ClampPercent(SC_EscapeAttemptChance.GetValue())
 	Else
-		_escapeChanceValue = EscapeAttemptChanceDefault
+		_escapeChanceValue = EscapeChanceDefault
 	EndIf
 EndFunction
 
@@ -135,8 +136,8 @@ EndFunction
 Float Function ClampPercent(Float percent)
 	If (percent < 0.0)
 		Return 0.0
-	ElseIf (percent > 100.0)
-		Return 100.0
+	ElseIf (percent > EscapeChanceMax)
+		Return EscapeChanceMax
 	EndIf
 	Return percent
 EndFunction
