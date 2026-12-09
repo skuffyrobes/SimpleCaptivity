@@ -1,6 +1,6 @@
 # Simple Captivity
 
-An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, necromancers, or Forsworn). Available on [Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/174401).
+An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, necromancers, or Forsworn). Available on [Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/201777).
 
 ## Features
 
