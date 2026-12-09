@@ -8,107 +8,104 @@ Bool bHandledCurrentAttempt = False
 Bool bPendingPickpocketCheck = False
 
 Event OnInit()
-    RegisterMenus()
+	RegisterMenus()
 EndEvent
 
 Event OnPlayerLoadGame()
-    RegisterMenus()
+	RegisterMenus()
 EndEvent
 
 Function RegisterMenus()
-    RegisterForMenu("GiftMenu")
-    RegisterForMenu("ContainerMenu")
+	RegisterForMenu("ContainerMenu")
 EndFunction
 
 Bool Function IsCaptiveActive()
-    Return CaptivityQuest != None && SC_IsPlayerCaptive != None && SC_IsPlayerCaptive.GetValueInt() == 1
+	Return CaptivityQuest != None && SC_IsPlayerCaptive != None && SC_IsPlayerCaptive.GetValueInt() == 1
 EndFunction
 
 Function ResetPickpocketState()
-    bInPickpocketMenu = False
-    bHandledCurrentAttempt = False
-    bPendingPickpocketCheck = False
+	bInPickpocketMenu = False
+	bHandledCurrentAttempt = False
+	bPendingPickpocketCheck = False
 EndFunction
 
 Event OnMenuOpen(String asMenuName)
-    If !IsCaptiveActive()
-        Return
-    EndIf
+	If asMenuName != "ContainerMenu" || !IsCaptiveActive()
+		Return
+	EndIf
 
-    Actor PlayerRef = Game.GetPlayer()
-    If PlayerRef == None
-        Return
-    EndIf
+	Actor PlayerRef = Game.GetPlayer()
+	If PlayerRef == None
+		Return
+	EndIf
 
-    If asMenuName == "GiftMenu"
-        ResetPickpocketState()
-        If PlayerRef.IsSneaking()
-            bInPickpocketMenu = True
-        EndIf
+	ResetPickpocketState()
 
-    ElseIf asMenuName == "ContainerMenu"
-        CaptivityQuest.HandleChestOpened()
-    EndIf
+	If PlayerRef.IsSneaking()
+		bInPickpocketMenu = True
+	Else
+		CaptivityQuest.HandleChestOpened()
+	EndIf
 EndEvent
 
 Event OnMenuClose(String asMenuName)
-    If asMenuName == "GiftMenu" && bInPickpocketMenu
-        bInPickpocketMenu = False
+	If asMenuName == "ContainerMenu" && bInPickpocketMenu
+		bInPickpocketMenu = False
 
-        If bHandledCurrentAttempt
-            Return
-        EndIf
+		If bHandledCurrentAttempt
+			Return
+		EndIf
 
-        Actor PlayerRef = Game.GetPlayer()
-        If PlayerRef != None && IsCaptiveActive()
-            If HasNearbyHostileOrAlertedActor(PlayerRef, 200.0)
-                bHandledCurrentAttempt = True
-                CaptivityQuest.HandleFailedPickpocket()
-            Else
-                bPendingPickpocketCheck = True
-                RegisterForSingleUpdate(0.25)
-            EndIf
-        EndIf
-    EndIf
+		Actor PlayerRef = Game.GetPlayer()
+		If PlayerRef != None && IsCaptiveActive()
+			If HasNearbyHostileOrAlertedActor(PlayerRef, 200.0)
+				bHandledCurrentAttempt = True
+				CaptivityQuest.HandleFailedPickpocket()
+			Else
+				bPendingPickpocketCheck = True
+				RegisterForSingleUpdate(0.25)
+			EndIf
+		EndIf
+	EndIf
 EndEvent
 
 Event OnUpdate()
-    If !bPendingPickpocketCheck
-        Return
-    EndIf
+	If !bPendingPickpocketCheck
+		Return
+	EndIf
 
-    bPendingPickpocketCheck = False
+	bPendingPickpocketCheck = False
 
-    If !IsCaptiveActive() || bHandledCurrentAttempt
-        Return
-    EndIf
+	If !IsCaptiveActive() || bHandledCurrentAttempt
+		Return
+	EndIf
 
-    Actor PlayerRef = Game.GetPlayer()
-    If PlayerRef == None
-        Return
-    EndIf
+	Actor PlayerRef = Game.GetPlayer()
+	If PlayerRef == None
+		Return
+	EndIf
 
-    If HasNearbyHostileOrAlertedActor(PlayerRef, 150.0)
-        bHandledCurrentAttempt = True
-        CaptivityQuest.HandleFailedPickpocket()
-    EndIf
+	If HasNearbyHostileOrAlertedActor(PlayerRef, 150.0)
+		bHandledCurrentAttempt = True
+		CaptivityQuest.HandleFailedPickpocket()
+	EndIf
 EndEvent
 
-Bool Function IsEligibleHostileOrAlerted(Actor akActor, Actor akPlayer)
-    If akActor == None || akActor == akPlayer || akActor.IsDead() || akActor.IsPlayerTeammate()
-        Return False
-    EndIf
-    Return akActor.IsHostileToActor(akPlayer) || akActor.IsInCombat() || akActor.IsAlerted()
-EndFunction
-
 Bool Function HasNearbyHostileOrAlertedActor(Actor akPlayer, Float afRadius)
-    Int i = 0
-    While i < 25
-        Actor Cand = Game.FindRandomActorFromRef(akPlayer, afRadius)
-        If IsEligibleHostileOrAlerted(Cand, akPlayer)
-            Return True
-        EndIf
-        i += 1
-    EndWhile
-    Return False
+	If akPlayer == None || afRadius <= 0.0
+		Return False
+	EndIf
+
+	Int Attempts = 0
+	While Attempts < 30
+		Actor Candidate = Game.FindRandomActorFromRef(akPlayer, afRadius)
+		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
+			If Candidate.IsInCombat() || Candidate.IsAlerted() || Candidate.IsHostileToActor(akPlayer)
+				Return True
+			EndIf
+		EndIf
+		Attempts += 1
+	EndWhile
+
+	Return False
 EndFunction

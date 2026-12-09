@@ -11,6 +11,8 @@ Float Property FollowerWatchMaxSeconds = 30.0 Auto
 Float Property FollowerPollInterval = 0.5 Auto
 Float Property CombatScanRadius = 3500.0 Auto
 Float Property TetherCooldownSeconds = 2.0 Auto
+Float Property AttackEventCooldownSeconds = 1.5 Auto
+Float LastAttackEventTime = 0.0
 
 Message Property SC_Msg_CaptivityStart Auto
 Message Property SC_Msg_CaptivityExpired Auto
@@ -19,9 +21,7 @@ Message Property SC_Msg_CaptivityEnd Auto
 
 String Property EVENT_ON_STATE_CHANGED = "SimpleCaptivity_OnStateChanged" AutoReadOnly
 String Property EVENT_ON_CHEST_OPENED = "SimpleCaptivity_OnChestOpened" AutoReadOnly
-String Property EVENT_ON_LOCKPICK_FAILED = "SimpleCaptivity_OnLockpickFailed" AutoReadOnly
 String Property EVENT_ON_FAILED_PICKPOCKET = "SimpleCaptivity_OnFailedPickpocket" AutoReadOnly
-String Property EVENT_ON_CAPTOR_SPOKEN_TO = "SimpleCaptivity_OnCaptorSpokenTo" AutoReadOnly
 String Property EVENT_ON_CAPTOR_ATTACKED = "SimpleCaptivity_OnCaptorAttacked" AutoReadOnly
 
 String Property ARG_CAPTURED = "Captured" AutoReadOnly
@@ -31,9 +31,7 @@ String Property ARG_ESCAPED = "Escaped" AutoReadOnly
 Float Property VAL_CAPTURED = 1.0 AutoReadOnly
 Float Property VAL_ESCAPED = 0.0 AutoReadOnly
 Float Property VAL_ESCAPE_FAILED = 2.0 AutoReadOnly
-Float Property VAL_FAILED_LOCKPICK = 3.0 AutoReadOnly
 Float Property VAL_FAILED_PICKPOCKET = 4.0 AutoReadOnly
-Float Property VAL_ON_CAPTOR_SPOKEN_TO = 5.0 AutoReadOnly
 Float Property VAL_ON_CAPTOR_ATTACK = 6.0 AutoReadOnly
 Float Property VAL_ON_CHEST_OPEN = 7.0 AutoReadOnly
 
@@ -372,6 +370,9 @@ Event OnUpdate()
 	EndIf
 
 	If !CanEscape
+
+		DetectCaptiveAttack(PlayerRef)
+
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
@@ -467,6 +468,34 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 EndFunction
 
 ; ---------------------------------------------------------------------------
+; If captive attacks or casts while captive, raise the captor-attacked event
+; ---------------------------------------------------------------------------
+Bool Function DetectCaptiveAttack(Actor akPlayer)
+	If akPlayer == None || akPlayer.IsOnMount() || Utility.IsInMenuMode()
+		Return False
+	EndIf
+
+	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
+	Bool RawAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
+	Bool IsWeaponAttack = RawAttacking && (IsBashing || akPlayer.IsWeaponDrawn())
+	Bool IsSpellCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft")
+
+	If !IsWeaponAttack && !IsSpellCasting
+		Return False
+	EndIf
+
+	Float NowTime = Utility.GetCurrentRealTime()
+	If LastAttackEventTime > 0.0 && (NowTime - LastAttackEventTime) < AttackEventCooldownSeconds
+		Return False
+	EndIf
+
+	LastAttackEventTime = NowTime
+	Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered when captive attacked")
+	HandleCaptorAttacked()
+	Return True
+EndFunction
+
+; ---------------------------------------------------------------------------
 ; Captive Action Mod Events
 ; ---------------------------------------------------------------------------
 
@@ -492,19 +521,9 @@ Function HandleChestOpened()
 	RaiseCaptiveActionEvent(EVENT_ON_CHEST_OPENED, VAL_ON_CHEST_OPEN)
 EndFunction
 
-; Fires when the captive fails a lockpick attempt
-Function HandleLockpickFailed()
-	RaiseCaptiveActionEvent(EVENT_ON_LOCKPICK_FAILED, VAL_FAILED_LOCKPICK)
-EndFunction
-
 ; Fires when the captive fails a pickpocket attempt
 Function HandleFailedPickpocket()
 	RaiseCaptiveActionEvent(EVENT_ON_FAILED_PICKPOCKET, VAL_FAILED_PICKPOCKET)
-EndFunction
-
-; Fires when the captive speaks with or activates a captor
-Function HandleCaptorSpokenTo()
-	RaiseCaptiveActionEvent(EVENT_ON_CAPTOR_SPOKEN_TO, VAL_ON_CAPTOR_SPOKEN_TO)
 EndFunction
 
 ; Fires when the captive attacks a captor
