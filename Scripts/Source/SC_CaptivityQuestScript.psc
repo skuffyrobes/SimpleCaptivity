@@ -7,7 +7,6 @@ GlobalVariable Property SC_EscapeAttemptChance Auto
 ObjectReference Property SC_HiddenGearChestRef Auto
 Static Property XMarker Auto
 
-Bool Property SC_ReturnGearOnHostileBreak = False Auto
 Float Property FollowerWatchMaxSeconds = 30.0 Auto
 Float Property FollowerPollInterval = 0.5 Auto
 Float Property CombatScanRadius = 3500.0 Auto
@@ -19,14 +18,24 @@ Message Property SC_Msg_TetherDragBack Auto
 Message Property SC_Msg_CaptivityEnd Auto
 
 String Property EVENT_ON_STATE_CHANGED = "SimpleCaptivity_OnStateChanged" AutoReadOnly
+String Property EVENT_ON_CHEST_OPENED = "SimpleCaptivity_OnChestOpened" AutoReadOnly
+String Property EVENT_ON_LOCKPICK_FAILED = "SimpleCaptivity_OnLockpickFailed" AutoReadOnly
+String Property EVENT_ON_FAILED_PICKPOCKET = "SimpleCaptivity_OnFailedPickpocket" AutoReadOnly
+String Property EVENT_ON_CAPTOR_SPOKEN_TO = "SimpleCaptivity_OnCaptorSpokenTo" AutoReadOnly
+String Property EVENT_ON_CAPTOR_ATTACKED = "SimpleCaptivity_OnCaptorAttacked" AutoReadOnly
+
 String Property ARG_CAPTURED = "Captured" AutoReadOnly
 String Property ARG_ESCAPE_FAILED = "EscapeFailed" AutoReadOnly
 String Property ARG_ESCAPED = "Escaped" AutoReadOnly
-String Property ARG_FOUGHT_BACK = "FoughtBack" AutoReadOnly
 
 Float Property VAL_CAPTURED = 1.0 AutoReadOnly
 Float Property VAL_ESCAPED = 0.0 AutoReadOnly
 Float Property VAL_ESCAPE_FAILED = 2.0 AutoReadOnly
+Float Property VAL_FAILED_LOCKPICK = 3.0 AutoReadOnly
+Float Property VAL_FAILED_PICKPOCKET = 4.0 AutoReadOnly
+Float Property VAL_ON_CAPTOR_SPOKEN_TO = 5.0 AutoReadOnly
+Float Property VAL_ON_CAPTOR_ATTACK = 6.0 AutoReadOnly
+Float Property VAL_ON_CHEST_OPEN = 7.0 AutoReadOnly
 
 Bool CanEscape = False
 Bool IsTethering = False
@@ -363,10 +372,6 @@ Event OnUpdate()
 	EndIf
 
 	If !CanEscape
-		If DetectCaptiveAttack(PlayerRef)
-			Return
-		EndIf
-
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
@@ -387,53 +392,8 @@ Event OnUpdate()
 	EndIf
 EndEvent
 
-Bool Function DetectCaptiveAttack(Actor akPlayer)
-	If akPlayer == None || akPlayer.IsOnMount() || Utility.IsInMenuMode()
-		Return False
-	EndIf
-
-	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
-	Bool RawAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
-	Int WeaponState = 0
-	If akPlayer.IsWeaponDrawn() || RawAttacking || IsBashing
-		WeaponState = akPlayer.GetAnimationVariableInt("WeaponState")
-	EndIf
-
-	Bool IsWeaponAttack = RawAttacking && (IsBashing || akPlayer.IsWeaponDrawn() || WeaponState == 2)
-	Bool IsSpellCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft")
-
-	If !IsWeaponAttack && !IsSpellCasting
-		Return False
-	EndIf
-
-	Actor ClosestTarget = None
-	Float ClosestDist = 500.0
-	Int Attempts = 0
-	While Attempts < 30
-		Actor Candidate = Game.FindRandomActorFromRef(akPlayer, 500.0)
-		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
-			If Candidate.IsHostileToActor(akPlayer) || Candidate.IsInCombat()
-				Float Dist = akPlayer.GetDistance(Candidate)
-				If Dist < ClosestDist
-					ClosestDist = Dist
-					ClosestTarget = Candidate
-				EndIf
-			EndIf
-		EndIf
-		Attempts += 1
-	EndWhile
-
-	If ClosestTarget != None
-		Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered against hostile/combat actor: " + ClosestTarget)
-		BreakCaptivityOnAttack(ClosestTarget)
-		Return True
-	EndIf
-
-	Return False
-EndFunction
-
 ; ---------------------------------------------------------------------------
-; Location Tethering, Hostile Break & Session Teardown
+; Location Tethering & Session Teardown
 ; ---------------------------------------------------------------------------
 
 Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
@@ -506,58 +466,50 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	IsTethering = False
 EndFunction
 
-Function BreakCaptivityOnAttack(Actor akAggressor = None)
+; ---------------------------------------------------------------------------
+; Captive Action Mod Events
+; ---------------------------------------------------------------------------
+
+Bool Function CanRaiseCaptiveActionEvent()
 	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || IsEndingCaptivity
-		Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack skipped; player is not captive or already ending")
-		Return
+		Return False
 	EndIf
 
-	IsEndingCaptivity = True
-	Debug.Trace("[SimpleCaptivity] BreakCaptivityOnAttack BEGIN; aggressor=" + akAggressor)
-
-	Actor PlayerRef = Game.GetPlayer()
-	EndCaptivitySession(PlayerRef, ARG_FOUGHT_BACK, SC_ReturnGearOnHostileBreak)
-	RestoreHostilityToNearbyActors(PlayerRef, akAggressor, True)
-
-	Debug.Trace("[SimpleCaptivity] Stopping quest after BreakCaptivityOnAttack")
-	Self.Stop()
+	Return Game.GetPlayer() != None
 EndFunction
 
-Function RestoreHostilityToNearbyActors(Actor akPlayer, Actor akSpecificTarget = None, Bool abStartCombat = False)
-	If akSpecificTarget != None && akSpecificTarget != akPlayer && !akSpecificTarget.IsDead()
-		Acheron.ReleaseActor(akSpecificTarget)
-		akSpecificTarget.StopCombat()
-		akSpecificTarget.StopCombatAlarm()
-		akSpecificTarget.EvaluatePackage()
-		If abStartCombat && !akSpecificTarget.IsPlayerTeammate()
-			akSpecificTarget.StartCombat(akPlayer)
-		EndIf
-	EndIf
-
-	If akPlayer == None
+Function RaiseCaptiveActionEvent(String asEventName, Float afValue)
+	If !CanRaiseCaptiveActionEvent()
 		Return
 	EndIf
 
-	Int Attempts = 0
-	While Attempts < 60
-		Actor NearbyActor = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
-		If NearbyActor != None && NearbyActor != akPlayer && !NearbyActor.IsDead() && !NearbyActor.IsPlayerTeammate()
-			Bool InCaptorFaction = (SC_CaptiveFaction != None && NearbyActor.IsInFaction(SC_CaptiveFaction))
-			Bool ShouldRestore = (NearbyActor == akSpecificTarget) || InCaptorFaction || NearbyActor.IsHostileToActor(akPlayer) || NearbyActor.IsInCombat()
-			If ShouldRestore
-				Acheron.ReleaseActor(NearbyActor)
-				NearbyActor.StopCombat()
-				NearbyActor.StopCombatAlarm()
-				NearbyActor.EvaluatePackage()
-				If abStartCombat
-					NearbyActor.StartCombat(akPlayer)
-				EndIf
-			EndIf
-		EndIf
-		Attempts += 1
-	EndWhile
+	SendModEvent(asEventName, "", afValue)
+	Debug.Trace("[SimpleCaptivity] ModEvent raised: " + asEventName + " (" + afValue + ")")
+EndFunction
 
-	akPlayer.EvaluatePackage()
+; Fires when the captive opens a chest
+Function HandleChestOpened()
+	RaiseCaptiveActionEvent(EVENT_ON_CHEST_OPENED, VAL_ON_CHEST_OPEN)
+EndFunction
+
+; Fires when the captive fails a lockpick attempt
+Function HandleLockpickFailed()
+	RaiseCaptiveActionEvent(EVENT_ON_LOCKPICK_FAILED, VAL_FAILED_LOCKPICK)
+EndFunction
+
+; Fires when the captive fails a pickpocket attempt
+Function HandleFailedPickpocket()
+	RaiseCaptiveActionEvent(EVENT_ON_FAILED_PICKPOCKET, VAL_FAILED_PICKPOCKET)
+EndFunction
+
+; Fires when the captive speaks with or activates a captor
+Function HandleCaptorSpokenTo()
+	RaiseCaptiveActionEvent(EVENT_ON_CAPTOR_SPOKEN_TO, VAL_ON_CAPTOR_SPOKEN_TO)
+EndFunction
+
+; Fires when the captive attacks a captor
+Function HandleCaptorAttacked()
+	RaiseCaptiveActionEvent(EVENT_ON_CAPTOR_ATTACKED, VAL_ON_CAPTOR_ATTACK)
 EndFunction
 
 Function FinishCaptivity()

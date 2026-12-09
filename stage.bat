@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set "SKYRIM_DATA=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data"
 set "SRC_DIR=.\Scripts\Source"
 set "DST_DIR=%SKYRIM_DATA%\Source\Scripts"
-set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_MCMScript QF_SC_CaptivityQuest_02000D61"
+set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_MCMScript SC_CaptivityMenuListenerAliasScript QF_SC_CaptivityQuest_02000D61"
 set "EXIT_CODE=0"
 
 if not exist "%SKYRIM_DATA%\" (
