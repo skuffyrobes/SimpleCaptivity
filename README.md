@@ -128,6 +128,10 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 
 ## Changelog
 
+### v1.4.1
+
+- Patched missing MCM config
+
 ### v1.4.0
 
 - Added three new SKSE `ModEvent` triggers while captive:
