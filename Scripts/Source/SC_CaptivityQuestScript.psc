@@ -139,7 +139,11 @@ Event OnStageSet(int auiStageID, int auiItemID)
 EndEvent
 
 Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
-	If akPlayer == None || SC_CaptorFactions == None || SC_CaptorFactions.Length == 0
+	If akPlayer == None
+		Return False
+	EndIf
+
+	If SC_CaptorFactions.Length == 0
 		Return False
 	EndIf
 
@@ -160,7 +164,11 @@ Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
 EndFunction
 
 Bool Function IsActorInCaptorFaction(Actor akActor)
-	If akActor == None || SC_CaptorFactions == None
+	If akActor == None
+		Return False
+	EndIf
+
+	If SC_CaptorFactions.Length == 0
 		Return False
 	EndIf
 
@@ -621,7 +629,11 @@ EndFunction
 ; "Good enough" function that samples 50 random actors over a 
 ; combat scan radius of 3500.0 looking for surviving captors
 Bool Function HasLivingCaptorNearPlayer(Actor akPlayer)
-	If akPlayer == None || SC_CaptorFactions == None || SC_CaptorFactions.Length == 0
+	If akPlayer == None
+		Return False
+	EndIf
+
+	If SC_CaptorFactions.Length == 0
 		Return False
 	EndIf
 
