@@ -1,7 +1,7 @@
 Scriptname SC_CaptivityQuestScript extends Quest
 
 Faction Property SC_CaptiveFaction Auto
-Faction[] Property CaptorFactions Auto
+Faction[] Property SC_CaptorFactions Auto
 GlobalVariable Property SC_IsPlayerCaptive Auto
 GlobalVariable Property SC_CaptivityMinutes Auto
 GlobalVariable Property SC_EscapeAttemptChance Auto
@@ -139,7 +139,7 @@ Event OnStageSet(int auiStageID, int auiItemID)
 EndEvent
 
 Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
-	If akPlayer == None || CaptorFactions == None || CaptorFactions.Length == 0
+	If akPlayer == None || SC_CaptorFactions == None || SC_CaptorFactions.Length == 0
 		Return False
 	EndIf
 
@@ -160,13 +160,13 @@ Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
 EndFunction
 
 Bool Function IsActorInCaptorFaction(Actor akActor)
-	If akActor == None || CaptorFactions == None
+	If akActor == None || SC_CaptorFactions == None
 		Return False
 	EndIf
 
 	Int i = 0
-	While i < CaptorFactions.Length
-		Faction CandidateFaction = CaptorFactions[i]
+	While i < SC_CaptorFactions.Length
+		Faction CandidateFaction = SC_CaptorFactions[i]
 		If CandidateFaction != None && akActor.IsInFaction(CandidateFaction)
 			Return True
 		EndIf
@@ -422,6 +422,12 @@ Event OnUpdate()
 
 		DetectCaptiveAttack(PlayerRef)
 
+		If !HasLivingCaptorNearPlayer(PlayerRef)
+			Debug.Trace("[SimpleCaptivity] All nearby captors defeated; finishing captivity now")
+			FinishCaptivity()
+			Return
+		EndIf
+
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
@@ -575,9 +581,62 @@ Function HandleFailedPickpocket()
 	RaiseCaptiveActionEvent(EVENT_ON_FAILED_PICKPOCKET, VAL_FAILED_PICKPOCKET)
 EndFunction
 
-; Fires when the captive attacks a captor
+; Fires when the captive attacks a captor. All turn hostile.
 Function HandleCaptorAttacked()
+	Actor PlayerRef = Game.GetPlayer()
+	If PlayerRef != None
+		If SC_CaptiveFaction != None && PlayerRef.IsInFaction(SC_CaptiveFaction)
+			PlayerRef.SetFactionRank(SC_CaptiveFaction, -1)
+			PlayerRef.RemoveFromFaction(SC_CaptiveFaction)
+		EndIf
+
+		If Acheron.IsPacified(PlayerRef)
+			Acheron.ReleaseActor(PlayerRef)
+		EndIf
+
+		PlayerRef.EvaluatePackage()
+		RefreshNearbyCaptorAI(PlayerRef)
+	EndIf
+
 	RaiseCaptiveActionEvent(EVENT_ON_CAPTOR_ATTACKED, VAL_ON_CAPTOR_ATTACK)
+EndFunction
+
+Function RefreshNearbyCaptorAI(Actor akPlayer)
+	If akPlayer == None
+		Return
+	EndIf
+
+	Int Attempts = 0
+	While Attempts < 50
+		Actor Nearby = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
+		If Nearby != None && Nearby != akPlayer && !Nearby.IsDead() && !Nearby.IsPlayerTeammate()
+			If IsActorInCaptorFaction(Nearby)
+				Nearby.EvaluatePackage()
+			EndIf
+		EndIf
+		Attempts += 1
+	EndWhile
+EndFunction
+
+; "Good enough" function that samples 50 random actors over a 
+; combat scan radius of 3500.0 looking for surviving captors
+Bool Function HasLivingCaptorNearPlayer(Actor akPlayer)
+	If akPlayer == None || SC_CaptorFactions == None || SC_CaptorFactions.Length == 0
+		Return False
+	EndIf
+
+	Int Attempts = 0
+	While Attempts < 50
+		Actor Nearby = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
+		If Nearby != None && Nearby != akPlayer && !Nearby.IsDead() && !Nearby.IsPlayerTeammate()
+			If IsActorInCaptorFaction(Nearby)
+				Return True
+			EndIf
+		EndIf
+		Attempts += 1
+	EndWhile
+
+	Return False
 EndFunction
 
 Function FinishCaptivity()
