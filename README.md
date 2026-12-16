@@ -128,6 +128,15 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 
 ## Changelog
 
+## 1.5.0 - 2026-12-15
+
+### Added
+- Added `VampireFaction` to `SC_CaptiveFaction` so vampire encounters can trigger and support captivity alongside bandits, forsworn, and necromancers.
+
+### Changed
+- Set `SC_CaptiveFaction` interfaction relations to `Friend` (up from `Neutral`) for `BanditFaction`, `ForswornFaction`, `VampireFaction`, and `WarlockFaction` to prevent captors from turning hostile or scanning around when activating (`E`) during captivity.
+- Gated captivity start on eligible captor factions in `OnStageSet`, releasing the player through Acheron and stopping the captivity quest if no nearby hostile belongs to one of the configured captor factions. This prevents awkward situations where the player is taken captive by unsupported enemy factions.
+
 ### v1.4.0
 
 - Added three new SKSE `ModEvent` triggers while captive:

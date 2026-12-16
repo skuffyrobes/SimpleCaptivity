@@ -1,6 +1,7 @@
 Scriptname SC_CaptivityQuestScript extends Quest
 
 Faction Property SC_CaptiveFaction Auto
+Faction[] Property CaptorFactions Auto
 GlobalVariable Property SC_IsPlayerCaptive Auto
 GlobalVariable Property SC_CaptivityMinutes Auto
 GlobalVariable Property SC_EscapeAttemptChance Auto
@@ -120,12 +121,60 @@ Event OnStageSet(int auiStageID, int auiItemID)
 	EndIf
 
 	Actor PlayerRef = Game.GetPlayer()
+
+	; hand control back to Acheron
+	If !HasEligibleCaptorNearPlayer(PlayerRef)
+		Debug.Trace("[SimpleCaptivity] OnStageSet skipped; no nearby hostile belongs to an eligible captor faction")
+		Acheron.ReleaseActor(PlayerRef)
+		EnsureConsequencesEnabled()
+		Self.Stop()
+		Return
+	EndIf
+
 	If HasFightingTeammateNearPlayer(PlayerRef) && HasHostileCombatNearPlayer(PlayerRef)
 		BeginFollowerStandoff(PlayerRef)
 	Else
 		StartCaptivity()
 	EndIf
 EndEvent
+
+Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
+	If akPlayer == None || CaptorFactions == None || CaptorFactions.Length == 0
+		Return False
+	EndIf
+
+	Int Attempts = 0
+	While Attempts < 50
+		Actor Nearby = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
+		If Nearby != None && Nearby != akPlayer && !Nearby.IsDead() && !Nearby.IsPlayerTeammate()
+			If Nearby.IsInCombat() || Nearby.IsHostileToActor(akPlayer)
+				If IsActorInCaptorFaction(Nearby)
+					Return True
+				EndIf
+			EndIf
+		EndIf
+		Attempts += 1
+	EndWhile
+
+	Return False
+EndFunction
+
+Bool Function IsActorInCaptorFaction(Actor akActor)
+	If akActor == None || CaptorFactions == None
+		Return False
+	EndIf
+
+	Int i = 0
+	While i < CaptorFactions.Length
+		Faction CandidateFaction = CaptorFactions[i]
+		If CandidateFaction != None && akActor.IsInFaction(CandidateFaction)
+			Return True
+		EndIf
+		i += 1
+	EndWhile
+
+	Return False
+EndFunction
 
 Bool Function HasFightingTeammateNearPlayer(Actor akPlayer)
 	If akPlayer == None
