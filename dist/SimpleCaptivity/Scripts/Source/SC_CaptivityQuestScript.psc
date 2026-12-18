@@ -430,12 +430,6 @@ Event OnUpdate()
 
 		DetectCaptiveAttack(PlayerRef)
 
-		If !HasLivingCaptorNearPlayer(PlayerRef)
-			Debug.Trace("[SimpleCaptivity] All nearby captors defeated; finishing captivity now")
-			FinishCaptivity()
-			Return
-		EndIf
-
 		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
@@ -624,31 +618,6 @@ Function RefreshNearbyCaptorAI(Actor akPlayer)
 		EndIf
 		Attempts += 1
 	EndWhile
-EndFunction
-
-; "Good enough" function that samples 50 random actors over a 
-; combat scan radius of 3500.0 looking for surviving captors
-Bool Function HasLivingCaptorNearPlayer(Actor akPlayer)
-	If akPlayer == None
-		Return False
-	EndIf
-
-	If SC_CaptorFactions.Length == 0
-		Return False
-	EndIf
-
-	Int Attempts = 0
-	While Attempts < 50
-		Actor Nearby = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
-		If Nearby != None && Nearby != akPlayer && !Nearby.IsDead() && !Nearby.IsPlayerTeammate()
-			If IsActorInCaptorFaction(Nearby)
-				Return True
-			EndIf
-		EndIf
-		Attempts += 1
-	EndWhile
-
-	Return False
 EndFunction
 
 Function FinishCaptivity()
