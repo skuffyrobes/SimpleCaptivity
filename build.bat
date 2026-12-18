@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 set "SKYRIM_DATA=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data"
 set "CK_ESP_PATH=%SKYRIM_DATA%\SimpleCaptivity.esp"
-set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_CaptivityMenuListenerAliasScript SC_MCMScript QF_SC_CaptivityQuest_02000D61"
+set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_CaptivityMenuListenerAliasScript SC_MCMScript"
 set "DIST_DIR=.\dist\SimpleCaptivity"
 set "ZIP_NAME=SimpleCaptivity-v1.5.1.zip"
 set "TRANS_SRC=.\Interface\Translations"
