@@ -6,6 +6,10 @@ GlobalVariable Property SC_IsPlayerCaptive Auto
 Bool bInPickpocketMenu = False
 Bool bHandledCurrentAttempt = False
 Bool bPendingPickpocketCheck = False
+Actor PickpocketTarget
+Bool bTargetWasAlerted = False
+Bool bTargetWasHostile = False
+Bool bTargetWasTargetingPlayer = False
 
 Event OnInit()
 	RegisterMenus()
@@ -27,6 +31,10 @@ Function ResetPickpocketState()
 	bInPickpocketMenu = False
 	bHandledCurrentAttempt = False
 	bPendingPickpocketCheck = False
+	PickpocketTarget = None
+	bTargetWasAlerted = False
+	bTargetWasHostile = False
+	bTargetWasTargetingPlayer = False
 EndFunction
 
 Event OnMenuOpen(String asMenuName)
@@ -43,6 +51,16 @@ Event OnMenuOpen(String asMenuName)
 
 	If PlayerRef.IsSneaking()
 		bInPickpocketMenu = True
+		PickpocketTarget = Game.GetCurrentCrosshairRef() as Actor
+		If PickpocketTarget == None || PickpocketTarget.IsDead() || PickpocketTarget.IsPlayerTeammate()
+			PickpocketTarget = FindNearbyPickpocketTarget(PlayerRef)
+		EndIf
+
+		If PickpocketTarget != None
+			bTargetWasAlerted = PickpocketTarget.IsAlerted()
+			bTargetWasHostile = PickpocketTarget.IsHostileToActor(PlayerRef)
+			bTargetWasTargetingPlayer = PickpocketTarget.GetCombatTarget() == PlayerRef
+		EndIf
 	Else
 		CaptivityQuest.HandleChestOpened()
 	EndIf
@@ -58,7 +76,7 @@ Event OnMenuClose(String asMenuName)
 
 		Actor PlayerRef = Game.GetPlayer()
 		If PlayerRef != None && IsCaptiveActive()
-			If HasNearbyHostileOrAlertedActor(PlayerRef, 200.0)
+			If IsPickpocketTargetReactingToPlayer(PlayerRef)
 				bHandledCurrentAttempt = True
 				CaptivityQuest.HandleFailedPickpocket()
 			Else
@@ -85,38 +103,64 @@ Event OnUpdate()
 		Return
 	EndIf
 
-	If HasNearbyHostileOrAlertedActor(PlayerRef, 150.0)
+	If IsPickpocketTargetReactingToPlayer(PlayerRef)
 		bHandledCurrentAttempt = True
 		CaptivityQuest.HandleFailedPickpocket()
 	EndIf
 EndEvent
 
-Bool Function HasNearbyHostileOrAlertedActor(Actor akPlayer, Float afRadius)
-	If akPlayer == None || afRadius <= 0.0
+Bool Function IsPickpocketTargetReactingToPlayer(Actor akPlayer)
+	If akPlayer == None || PickpocketTarget == None || PickpocketTarget.IsDead()
 		Return False
+	EndIf
+
+	If akPlayer.IsDetectedBy(PickpocketTarget)
+		Return True
+	EndIf
+
+	If !bTargetWasAlerted && PickpocketTarget.IsAlerted()
+		Return True
+	EndIf
+
+	If !bTargetWasHostile && PickpocketTarget.IsHostileToActor(akPlayer)
+		Return True
+	EndIf
+
+	If !bTargetWasTargetingPlayer && PickpocketTarget.GetCombatTarget() == akPlayer
+		Return True
+	EndIf
+
+	Return False
+EndFunction
+
+Actor Function FindNearbyPickpocketTarget(Actor akPlayer)
+	If akPlayer == None
+		Return None
 	EndIf
 
 	Actor[] NearbyActors = PO3_SKSEFunctions.GetActorsByProcessingLevel(0)
 	If NearbyActors == None
-		Return False
+		Return None
 	EndIf
 
 	WorldSpace PlayerWorld = akPlayer.GetWorldSpace()
 	Cell PlayerCell = akPlayer.GetParentCell()
+	Actor ClosestActor
+	Float ClosestDistance = 201.0
 	Int i = 0
 	While i < NearbyActors.Length
 		Actor Candidate = NearbyActors[i]
 		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
 			If (PlayerWorld != None && Candidate.GetWorldSpace() == PlayerWorld) || (PlayerWorld == None && Candidate.GetParentCell() == PlayerCell)
-				If Candidate.GetDistance(akPlayer) <= afRadius
-					If Candidate.IsInCombat() || Candidate.IsAlerted() || Candidate.IsHostileToActor(akPlayer)
-						Return True
-					EndIf
+				Float Distance = Candidate.GetDistance(akPlayer)
+				If Distance < ClosestDistance
+					ClosestActor = Candidate
+					ClosestDistance = Distance
 				EndIf
 			EndIf
 		EndIf
 		i += 1
 	EndWhile
 
-	Return False
+	Return ClosestActor
 EndFunction

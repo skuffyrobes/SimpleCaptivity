@@ -244,14 +244,21 @@ Function BeginFollowerStandoff(Actor akPlayer)
 EndFunction
 
 Function StartPlayerKneel(Actor akPlayer)
-	If akPlayer == None || IsPlayerKneeling
+	If akPlayer == None
+		Debug.Trace("[SimpleCaptivity] StartPlayerKneel skipped: player reference is None")
+		Return
+	EndIf
+
+	If IsPlayerKneeling
+		Debug.Trace("[SimpleCaptivity] StartPlayerKneel skipped: player is already kneeling")
 		Return
 	EndIf
 
 	IsPlayerKneeling = True
 	Game.DisablePlayerControls(True, True, False, True, False, True, True, False, 0)
 	akPlayer.SetGhost(True)
-	Debug.SendAnimationEvent(akPlayer, "BleedoutStart")
+	Debug.SendAnimationEvent(akPlayer, "BleedOutStart")
+	Debug.Trace("[SimpleCaptivity] Player kneel animation started")
 EndFunction
 
 Function StopPlayerKneel(Actor akPlayer)
@@ -261,10 +268,11 @@ Function StopPlayerKneel(Actor akPlayer)
 	EndIf
 
 	If IsPlayerKneeling
-		Debug.SendAnimationEvent(akPlayer, "BleedoutStop")
+		Debug.SendAnimationEvent(akPlayer, "BleedOutStop")
 		akPlayer.SetGhost(False)
 		Game.EnablePlayerControls()
 		IsPlayerKneeling = False
+		Debug.Trace("[SimpleCaptivity] Player kneel animation stopped")
 	Else
 		akPlayer.SetGhost(False)
 	EndIf
@@ -370,11 +378,6 @@ Function StartCaptivity()
 	SendModEvent(EVENT_ON_STATE_CHANGED, ARG_CAPTURED, VAL_CAPTURED)
 	Debug.Trace("[SimpleCaptivity] Faction & ModEvent applied")
 
-	Acheron.RescueActor(PlayerRef, False)
-	Acheron.PacifyActor(PlayerRef)
-	ClearNearbyCombat(PlayerRef)
-	Debug.Trace("[SimpleCaptivity] Player rescued & nearby combat cleared")
-
 	If XMarker != None
 		CaptureAnchor = PlayerRef.PlaceAtMe(XMarker)
 	EndIf
@@ -382,6 +385,19 @@ Function StartCaptivity()
 
 	Debug.Trace("[SimpleCaptivity] Confiscating gear to: " + SC_HiddenGearChestRef)
 	Acheron.RemoveAllItems(PlayerRef, SC_HiddenGearChestRef, abExcludeWorn = False)
+
+	If !Acheron.IsDefeated(PlayerRef)
+		Debug.Trace("[SimpleCaptivity] Reapplying Acheron defeat state for the kneeling transition")
+		Acheron.DefeatActor(PlayerRef)
+	Else
+		Debug.Trace("[SimpleCaptivity] Keeping Acheron defeat state for the kneeling transition")
+	EndIf
+
+	Utility.Wait(3.0)
+	Acheron.RescueActor(PlayerRef, False)
+	Acheron.PacifyActor(PlayerRef)
+	ClearNearbyCombat(PlayerRef)
+	Debug.Trace("[SimpleCaptivity] Player rescued & nearby combat cleared")
 
 	RegisterForSingleUpdate(0.5)
 	Debug.Trace("[SimpleCaptivity] Timer started for " + CaptivitySecondsRemaining + " seconds")
