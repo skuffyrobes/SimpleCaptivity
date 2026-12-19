@@ -6,7 +6,7 @@ set "SKYRIM_DATA=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data"
 set "CK_ESP_PATH=%SKYRIM_DATA%\SimpleCaptivity.esp"
 set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_CaptivityMenuListenerAliasScript SC_MCMScript"
 set "DIST_DIR=.\dist\SimpleCaptivity"
-set "ZIP_NAME=SimpleCaptivity-v1.5.1.zip"
+set "ZIP_NAME=SimpleCaptivity-v1.5.2.zip"
 set "TRANS_SRC=.\Interface\Translations"
 set "TRANS_DST=%DIST_DIR%\Interface\Translations"
 set "EXIT_CODE=0"
@@ -51,9 +51,9 @@ if not exist "%TRANS_SRC%\*.txt" (
 
 for %%F in (".\SimpleCaptivity.esp") do echo Packaging ESP: %%~fF [%%~tF]
 
-if exist ".\dist" rmdir /s /q ".\dist"
+if exist "%DIST_DIR%" rmdir /s /q "%DIST_DIR%"
 if errorlevel 1 (
-    echo ERROR: Failed to clean existing ".\dist" directory.
+    echo ERROR: Failed to clean existing "%DIST_DIR%" directory.
     set "EXIT_CODE=1"
     goto :Done
 )

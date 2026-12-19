@@ -96,15 +96,26 @@ Bool Function HasNearbyHostileOrAlertedActor(Actor akPlayer, Float afRadius)
 		Return False
 	EndIf
 
-	Int Attempts = 0
-	While Attempts < 30
-		Actor Candidate = Game.FindRandomActorFromRef(akPlayer, afRadius)
+	Actor[] NearbyActors = PO3_SKSEFunctions.GetActorsByProcessingLevel(0)
+	If NearbyActors == None
+		Return False
+	EndIf
+
+	WorldSpace PlayerWorld = akPlayer.GetWorldSpace()
+	Cell PlayerCell = akPlayer.GetParentCell()
+	Int i = 0
+	While i < NearbyActors.Length
+		Actor Candidate = NearbyActors[i]
 		If Candidate != None && Candidate != akPlayer && !Candidate.IsDead() && !Candidate.IsPlayerTeammate()
-			If Candidate.IsInCombat() || Candidate.IsAlerted() || Candidate.IsHostileToActor(akPlayer)
-				Return True
+			If (PlayerWorld != None && Candidate.GetWorldSpace() == PlayerWorld) || (PlayerWorld == None && Candidate.GetParentCell() == PlayerCell)
+				If Candidate.GetDistance(akPlayer) <= afRadius
+					If Candidate.IsInCombat() || Candidate.IsAlerted() || Candidate.IsHostileToActor(akPlayer)
+						Return True
+					EndIf
+				EndIf
 			EndIf
 		EndIf
-		Attempts += 1
+		i += 1
 	EndWhile
 
 	Return False
