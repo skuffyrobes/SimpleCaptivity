@@ -6,8 +6,9 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 
 -  **Seamless Defeat Transition:** On defeat in combat, your captors stand down, fast travel is disabled, and all non-quest items (including equipped gear) are confiscated into a hidden storage container.
 -  **Location Tethering:** Attempting to leave the capture location before your timer expires results in your captors dragging you back to their camp, mine, dungeon, or evil lair.
--  **Timed Escape & Gear Recovery:** Once the real-time captivity timer expires (default: **20 minutes**), a pop-up alerts you that your captors are distracted. Run far enough away from the capture location to escape and recover all confiscated gear.
+-  **Timed Escape & Gear Recovery:** Once the real-time captivity timer expires (default: **20 minutes**), a pop-up alerts you that your captors are distracted. Run far enough away from the capture location to escape and recover all confiscated gear. The remaining time is saved and resumes when the save is loaded; time outside the game does not count.
 - **Early Escape Chance**: Attempting to leave the capture location before your timer expires rolls against a configurable early escape chance (default: 25%). If the roll succeeds, you slip away early and recover your gear. If it fails, your captors drag you back.
+- **Fight Back:** Hitting a captor with a weapon or hostile magic causes nearby captors to attack. Captivity continues until you escape; if an escape attempt fails, the captors stand down again.
 - **In-Game MCM Configuration:** Configure captivity duration from 1–60 minutes (defaults to 20) and early escape chance from 0 to 40% (defaults to 25%) in-game via SkyUI's Mod Configuration Menu (MCM).
 -   **Localization**: All player-facing pop-ups and MCM strings use ESP Message records and SkyUI translation files (Interface/Translations/SimpleCaptivity_<LANGUAGE>.txt).
 - ESL flagged
@@ -16,6 +17,7 @@ An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequ
 
 -  **Skyrim Special Edition / Anniversary Edition**
 - [SKSE64](https://skse.silverlock.org/)
+- [powerofthree's Papyrus Extender](https://www.nexusmods.com/skyrimspecialedition/mods/22854) (6.1.1 or later)
 - [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159)
 - [SkyUI](https://www.nexusmods.com/skyrimspecialedition/mods/12604) *(for MCM support)*
 
@@ -55,7 +57,7 @@ set SC_EscapeAttemptChance to 25
 | **Event Name** | **strArg (String)** | **numArg (Float)** | **When Fired** |
 | --- | --- | --- | --- |
 | `SimpleCaptivity_OnFailedPickpocket` | `""` | `4.0` | Fired when the player fails a pickpocket attempt while sneaking during captivity. |
-| `SimpleCaptivity_OnCaptorAttacked` | `""` | `6.0` | Fired when the player attacks or casts a spell while captive (subject to a short cooldown between triggers). |
+| `SimpleCaptivity_OnCaptorAttacked` | `""` | `6.0` | Fired when the player hits an eligible captor with a weapon or hostile magic while captive (subject to a short cooldown between triggers). |
 | `SimpleCaptivity_OnChestOpened` | `""` | `7.0` | Fired when the player opens a container while captive (outside a sneak-pickpocket attempt). |
 
 ### Example Listener Script (Papyrus)
@@ -85,7 +87,7 @@ Event OnSimpleCaptivityFailedPickpocket(String asEventName, String asStrArg, Flo
 EndEvent
 
 Event OnSimpleCaptivityCaptorAttacked(String asEventName, String asStrArg, Float afNumArg, Form akSender)
-	; Player attacked or cast near captors while captive (afNumArg == 6.0)
+	; Player hit a captor while captive (afNumArg == 6.0)
 EndEvent
 
 Event OnSimpleCaptivityChestOpened(String asEventName, String asStrArg, Float afNumArg, Form akSender)
@@ -126,7 +128,20 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 .\build.bat
 ```
 
+When updating an existing save during captivity from a version that used an absolute timer, the captivity timer restarts at the configured duration.
+
 ## Changelog
+
+## 1.5.1 - 2026-12-18
+
+### Changed
+- Removed brittle combat mechanics and replaced with functions from Papyrus Extender. 
+- Removed unnecessary wait time on kneeling animation at the start of captivity.
+- Added powerofthree's Papyrus Extender 6.1.1 or later as a requirement.
+
+### Fixed
+- Preserved remaining captivity time across save loads and game restarts.
+- Stopped nearby captor combat and restored pacification before failed-escape events after fighting back.
 
 ## 1.5.0 - 2026-12-15
 

@@ -43,7 +43,9 @@ Bool IsWatchingFollower = False
 Bool IsPlayerKneeling = False
 Bool IsEndingCaptivity = False
 
-Float CaptivityEndRealTime = 0.0
+Bool CaptivityTimerInitialized = False
+Float CaptivitySecondsRemaining = 0.0
+Float LastCaptivityUpdateRealTime = 0.0
 Float FollowerWatchStartTime = 0.0
 Float LastTetherRealTime = 0.0
 
@@ -94,6 +96,13 @@ Function ReconcileCaptiveState(String asSource)
 	If CaptiveState != 0
 		Game.EnableFastTravel(CanEscape)
 		If !CanEscape && !HasExpiredTimer
+			If !CaptivityTimerInitialized
+				CaptivitySecondsRemaining = GetCaptivityDurationSeconds()
+				CaptivityTimerInitialized = True
+				Debug.Trace("[SimpleCaptivity] Initialized captivity timer for an existing save")
+			EndIf
+			LastCaptivityUpdateRealTime = Utility.GetCurrentRealTime()
+			UnregisterForUpdate()
 			RegisterForSingleUpdate(0.5)
 		EndIf
 	ElseIf IsWatchingFollower
@@ -312,6 +321,17 @@ EndFunction
 ; Captivity Start, Faction State & Update Loop
 ; ---------------------------------------------------------------------------
 
+Float Function GetCaptivityDurationSeconds()
+	Float Minutes = 5.0
+	If SC_CaptivityMinutes != None
+		Minutes = SC_CaptivityMinutes.GetValue()
+		If Minutes <= 0.0
+			Minutes = 5.0
+		EndIf
+	EndIf
+	Return Minutes * 60.0
+EndFunction
+
 Function StartCaptivity()
 	If SC_IsPlayerCaptive == None
 		Debug.Trace("[SimpleCaptivity] StartCaptivity ABORTED: SC_IsPlayerCaptive is None")
@@ -327,12 +347,16 @@ Function StartCaptivity()
 		CaptureAnchor = None
 	EndIf
 
-	SC_IsPlayerCaptive.SetValueInt(1)
 	CanEscape = False
 	IsTethering = False
 	IsEndingCaptivity = False
 	HasExpiredTimer = False
 	LastTetherRealTime = 0.0
+	LastAttackEventTime = 0.0
+	CaptivitySecondsRemaining = GetCaptivityDurationSeconds()
+	CaptivityTimerInitialized = True
+	LastCaptivityUpdateRealTime = Utility.GetCurrentRealTime()
+	SC_IsPlayerCaptive.SetValueInt(1)
 
 	Acheron.DisableProcessing(True)
 	Acheron.DisableConsequence(True)
@@ -345,16 +369,6 @@ Function StartCaptivity()
 	Game.EnableFastTravel(False)
 	SendModEvent(EVENT_ON_STATE_CHANGED, ARG_CAPTURED, VAL_CAPTURED)
 	Debug.Trace("[SimpleCaptivity] Faction & ModEvent applied")
-
-	StartPlayerKneel(PlayerRef)
-	Utility.Wait(3.0)
-	StopPlayerKneel(PlayerRef)
-
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 1 || CanEscape || IsEndingCaptivity
-		Debug.Trace("[SimpleCaptivity] StartCaptivity aborted after kneel wait; captivity state changed")
-		Game.EnablePlayerControls()
-		Return
-	EndIf
 
 	Acheron.RescueActor(PlayerRef, False)
 	Acheron.PacifyActor(PlayerRef)
@@ -369,17 +383,8 @@ Function StartCaptivity()
 	Debug.Trace("[SimpleCaptivity] Confiscating gear to: " + SC_HiddenGearChestRef)
 	Acheron.RemoveAllItems(PlayerRef, SC_HiddenGearChestRef, abExcludeWorn = False)
 
-	Float Minutes = 5.0
-	If SC_CaptivityMinutes != None
-		Minutes = SC_CaptivityMinutes.GetValue()
-		If Minutes <= 0.0
-			Minutes = 5.0
-		EndIf
-	EndIf
-
-	CaptivityEndRealTime = Utility.GetCurrentRealTime() + (Minutes * 60.0)
 	RegisterForSingleUpdate(0.5)
-	Debug.Trace("[SimpleCaptivity] Timer started for " + Minutes + " minutes")
+	Debug.Trace("[SimpleCaptivity] Timer started for " + CaptivitySecondsRemaining + " seconds")
 
 	If SC_Msg_CaptivityStart != None
 		SC_Msg_CaptivityStart.Show()
@@ -428,9 +433,13 @@ Event OnUpdate()
 
 	If !CanEscape
 
-		DetectCaptiveAttack(PlayerRef)
+		Float NowTime = Utility.GetCurrentRealTime()
+		If NowTime >= LastCaptivityUpdateRealTime
+			CaptivitySecondsRemaining -= NowTime - LastCaptivityUpdateRealTime
+		EndIf
+		LastCaptivityUpdateRealTime = NowTime
 
-		If !HasExpiredTimer && Utility.GetCurrentRealTime() >= CaptivityEndRealTime
+		If !HasExpiredTimer && CaptivitySecondsRemaining <= 0.0
 			If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
 				Return
 			EndIf
@@ -508,6 +517,25 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	If CaptureAnchor != None
 		Debug.Trace("[SimpleCaptivity] Early escape failed or disabled; teleporting player back to CaptureAnchor")
 		PlayerRef.MoveTo(CaptureAnchor)
+		If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
+			IsTethering = False
+			Return
+		EndIf
+
+		If SC_CaptiveFaction != None
+			PlayerRef.AddToFaction(SC_CaptiveFaction)
+			PlayerRef.SetFactionRank(SC_CaptiveFaction, 0)
+		EndIf
+		Acheron.PacifyActor(PlayerRef)
+		PlayerRef.StopCombat()
+		PlayerRef.StopCombatAlarm()
+		SetNearbyCaptorCombat(PlayerRef, False)
+		LastAttackEventTime = 0.0
+
+		If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() == 0 || CanEscape || IsEndingCaptivity
+			IsTethering = False
+			Return
+		EndIf
 		SendModEvent(EVENT_ON_STATE_CHANGED, ARG_ESCAPE_FAILED, VAL_ESCAPE_FAILED)
 		Debug.Trace("[SimpleCaptivity] ModEvent raised: " + EVENT_ON_STATE_CHANGED + " (" + ARG_ESCAPE_FAILED + ", " + VAL_ESCAPE_FAILED + ")")
 		If SC_IsPlayerCaptive.GetValueInt() != 0 && !CanEscape && !IsEndingCaptivity
@@ -522,34 +550,6 @@ Function HandleLocationChange(Location akOldLoc, Location akNewLoc)
 	EndIf
 
 	IsTethering = False
-EndFunction
-
-; ---------------------------------------------------------------------------
-; If captive attacks or casts while captive, raise the captor-attacked event
-; ---------------------------------------------------------------------------
-Bool Function DetectCaptiveAttack(Actor akPlayer)
-	If akPlayer == None || akPlayer.IsOnMount() || Utility.IsInMenuMode()
-		Return False
-	EndIf
-
-	Bool IsBashing = akPlayer.GetAnimationVariableBool("IsBashing")
-	Bool RawAttacking = akPlayer.GetAnimationVariableBool("IsAttacking")
-	Bool IsWeaponAttack = RawAttacking && (IsBashing || akPlayer.IsWeaponDrawn())
-	Bool IsSpellCasting = akPlayer.GetAnimationVariableBool("IsCastingRight") || akPlayer.GetAnimationVariableBool("IsCastingLeft")
-
-	If !IsWeaponAttack && !IsSpellCasting
-		Return False
-	EndIf
-
-	Float NowTime = Utility.GetCurrentRealTime()
-	If LastAttackEventTime > 0.0 && (NowTime - LastAttackEventTime) < AttackEventCooldownSeconds
-		Return False
-	EndIf
-
-	LastAttackEventTime = NowTime
-	Debug.Trace("[SimpleCaptivity] DetectCaptiveAttack triggered when captive attacked")
-	HandleCaptorAttacked()
-	Return True
 EndFunction
 
 ; ---------------------------------------------------------------------------
@@ -583,40 +583,61 @@ Function HandleFailedPickpocket()
 	RaiseCaptiveActionEvent(EVENT_ON_FAILED_PICKPOCKET, VAL_FAILED_PICKPOCKET)
 EndFunction
 
-; Fires when the captive attacks a captor. All turn hostile.
-Function HandleCaptorAttacked()
-	Actor PlayerRef = Game.GetPlayer()
-	If PlayerRef != None
-		If SC_CaptiveFaction != None && PlayerRef.IsInFaction(SC_CaptiveFaction)
-			PlayerRef.SetFactionRank(SC_CaptiveFaction, -1)
-			PlayerRef.RemoveFromFaction(SC_CaptiveFaction)
-		EndIf
-
-		If Acheron.IsPacified(PlayerRef)
-			Acheron.ReleaseActor(PlayerRef)
-		EndIf
-
-		PlayerRef.EvaluatePackage()
-		RefreshNearbyCaptorAI(PlayerRef)
+Function HandleCaptorAttacked(Actor akCaptor)
+	If IsTethering || !CanRaiseCaptiveActionEvent() || akCaptor == None || akCaptor == Game.GetPlayer() || akCaptor.IsPlayerTeammate() || !IsActorInCaptorFaction(akCaptor)
+		Return
 	EndIf
 
+	Actor PlayerRef = Game.GetPlayer()
+	If SC_CaptiveFaction != None && PlayerRef.IsInFaction(SC_CaptiveFaction)
+		PlayerRef.SetFactionRank(SC_CaptiveFaction, -1)
+		PlayerRef.RemoveFromFaction(SC_CaptiveFaction)
+	EndIf
+
+	If Acheron.IsPacified(PlayerRef)
+		Acheron.ReleaseActor(PlayerRef)
+	EndIf
+
+	If !akCaptor.IsDead()
+		akCaptor.StartCombat(PlayerRef)
+	EndIf
+
+	Float NowTime = Utility.GetCurrentRealTime()
+	If LastAttackEventTime > 0.0 && NowTime >= LastAttackEventTime && (NowTime - LastAttackEventTime) < AttackEventCooldownSeconds
+		Return
+	EndIf
+	LastAttackEventTime = NowTime
+
+	PlayerRef.EvaluatePackage()
+	SetNearbyCaptorCombat(PlayerRef, True)
 	RaiseCaptiveActionEvent(EVENT_ON_CAPTOR_ATTACKED, VAL_ON_CAPTOR_ATTACK)
 EndFunction
 
-Function RefreshNearbyCaptorAI(Actor akPlayer)
+Function SetNearbyCaptorCombat(Actor akPlayer, Bool abStartCombat)
 	If akPlayer == None
 		Return
 	EndIf
 
-	Int Attempts = 0
-	While Attempts < 50
-		Actor Nearby = Game.FindRandomActorFromRef(akPlayer, CombatScanRadius)
+	Actor[] NearbyActors = PO3_SKSEFunctions.GetActorsByProcessingLevel(0)
+	WorldSpace PlayerWorld = akPlayer.GetWorldSpace()
+	Cell PlayerCell = akPlayer.GetParentCell()
+	Int i = 0
+	While i < NearbyActors.Length && CanRaiseCaptiveActionEvent() && (!abStartCombat || !IsTethering)
+		Actor Nearby = NearbyActors[i]
 		If Nearby != None && Nearby != akPlayer && !Nearby.IsDead() && !Nearby.IsPlayerTeammate()
-			If IsActorInCaptorFaction(Nearby)
-				Nearby.EvaluatePackage()
+			If (PlayerWorld != None && Nearby.GetWorldSpace() == PlayerWorld) || (PlayerWorld == None && Nearby.GetParentCell() == PlayerCell)
+				If Nearby.GetDistance(akPlayer) <= CombatScanRadius && IsActorInCaptorFaction(Nearby)
+					If abStartCombat
+						Nearby.StartCombat(akPlayer)
+					Else
+						Nearby.StopCombat()
+						Nearby.StopCombatAlarm()
+						Nearby.EvaluatePackage()
+					EndIf
+				EndIf
 			EndIf
 		EndIf
-		Attempts += 1
+		i += 1
 	EndWhile
 EndFunction
 
@@ -649,8 +670,11 @@ Function EndCaptivitySession(Actor akPlayer, String asStateName, Bool abReturnGe
 	CanEscape = False
 	IsTethering = False
 	HasExpiredTimer = False
-	CaptivityEndRealTime = 0.0
+	CaptivityTimerInitialized = False
+	CaptivitySecondsRemaining = 0.0
+	LastCaptivityUpdateRealTime = 0.0
 	LastTetherRealTime = 0.0
+	LastAttackEventTime = 0.0
 
 	If SC_IsPlayerCaptive != None
 		SC_IsPlayerCaptive.SetValueInt(0)
