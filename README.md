@@ -2,6 +2,8 @@
 
 An [Acheron](https://www.nexusmods.com/skyrimspecialedition/mods/108159) consequence add-on for Skyrim Special Edition that triggers a lightweight, timed captivity scenario when defeated by human enemies (bandits, necromancers, or Forsworn). Available on [Nexus](https://www.nexusmods.com/skyrimspecialedition/mods/201777).
 
+This mod must not contain adult content.
+
 ## Features
 
 -  **Seamless Defeat Transition:** On defeat in combat, your captors stand down, fast travel is disabled, and all non-quest items (including equipped gear) are confiscated into a hidden storage container.
