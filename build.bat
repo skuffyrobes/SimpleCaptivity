@@ -4,9 +4,9 @@ cd /d "%~dp0"
 
 set "SKYRIM_DATA=C:\Games\Steam\steamapps\common\Skyrim Special Edition\Data"
 set "CK_ESP_PATH=%SKYRIM_DATA%\SimpleCaptivity.esp"
-set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_CaptivityMenuListenerAliasScript SC_MCMScript"
+set "SCRIPTS=SC_CaptivityQuestScript SC_PlayerAliasScript SC_CaptivityMenuListenerAliasScript SC_MCMScript QF_SC_CaptivityQuest_02000D61"
 set "DIST_DIR=.\dist\SimpleCaptivity"
-set "ZIP_NAME=SimpleCaptivity-v1.5.2.zip"
+set "ZIP_NAME=SimpleCaptivity-v1.5.3.zip"
 set "TRANS_SRC=.\Interface\Translations"
 set "TRANS_DST=%DIST_DIR%\Interface\Translations"
 set "EXIT_CODE=0"
@@ -16,11 +16,31 @@ if not exist "%SKYRIM_DATA%\" (
     goto :Done
 )
 
-if not exist ".\Scripts" mkdir ".\Scripts"
-if errorlevel 1 (
-    echo ERROR: Failed to create ".\Scripts".
+if not exist "%CK_ESP_PATH%" (
+    echo ERROR: CK_ESP_PATH not found: "%CK_ESP_PATH%"
     set "EXIT_CODE=1"
     goto :Done
+)
+
+findstr /i /m /c:"SexLab.esm" "%CK_ESP_PATH%" >nul
+if errorlevel 2 (
+    echo ERROR: Failed to inspect ESP for the unwanted master.
+    set "EXIT_CODE=1"
+    goto :Done
+)
+if not errorlevel 1 (
+    echo ERROR: ESP contains an unwanted SexLab.esm dependency.
+    set "EXIT_CODE=1"
+    goto :Done
+)
+
+if not exist ".\Scripts" (
+    mkdir ".\Scripts"
+    if errorlevel 1 (
+        echo ERROR: Failed to create ".\Scripts".
+        set "EXIT_CODE=1"
+        goto :Done
+    )
 )
 
 echo Pulling compiled .pex scripts from "%SKYRIM_DATA%\Scripts"...
@@ -28,12 +48,6 @@ for %%S in (%SCRIPTS%) do (
     call :CopyRequired "%SKYRIM_DATA%\Scripts\%%S.pex" ".\Scripts\"
 )
 if not "%EXIT_CODE%"=="0" goto :Done
-
-if not exist "%CK_ESP_PATH%" (
-    echo ERROR: CK_ESP_PATH not found: "%CK_ESP_PATH%"
-    set "EXIT_CODE=1"
-    goto :Done
-)
 
 echo Syncing latest ESP from CK path: "%CK_ESP_PATH%"
 copy /Y "%CK_ESP_PATH%" ".\SimpleCaptivity.esp" >nul

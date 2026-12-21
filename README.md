@@ -132,6 +132,10 @@ To stage local Papyrus .psc changes into Skyrim's Data folder and package compil
 
 When updating an existing save during captivity from a version that used an absolute timer, the captivity timer restarts at the configured duration.
 
+The quest's stage 0 fragment must remain bound in the ESP: it calls `SC_CaptivityQuestScript.HandleStageZero` to start the captivity checks. Before running `build.bat`, make sure the Creation Kit copy of the ESP retains that binding and both quest scripts are compiled: the build copies them over the repository files.
+
+Release builds reject ESPs containing a `SexLab.esm` reference. Verify in Creation Kit or xEdit that the only masters are `Skyrim.esm` and `Update.esm`.
+
 ## Changelog
 
 ## 1.5.1 - 2026-12-18
@@ -152,7 +156,7 @@ When updating an existing save during captivity from a version that used an abso
 
 ### Changed
 - Set `SC_CaptiveFaction` interfaction relations to `Friend` (up from `Neutral`) for `BanditFaction`, `ForswornFaction`, `VampireFaction`, and `WarlockFaction` to prevent captors from turning hostile or scanning around when activating (`E`) during captivity.
-- Gated captivity start on eligible captor factions in `OnStageSet`, releasing the player through Acheron and stopping the captivity quest if no nearby hostile belongs to one of the configured captor factions. This prevents awkward situations where the player is taken captive by unsupported enemy factions.
+- Gated captivity start on eligible captor factions, releasing the player through Acheron and stopping the captivity quest if no nearby hostile belongs to one of the configured captor factions. This prevents awkward situations where the player is taken captive by unsupported enemy factions.
 
 ### v1.4.0
 

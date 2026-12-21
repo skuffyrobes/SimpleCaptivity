@@ -114,18 +114,19 @@ EndFunction
 ; Quest Stage & Combat Proximity Checks
 ; ---------------------------------------------------------------------------
 
-Event OnStageSet(int auiStageID, int auiItemID)
-	Debug.Trace("[SimpleCaptivity] OnStageSet fired: stage=" + auiStageID)
-	If auiStageID != 0
+Function HandleStageZero()
+	Debug.Trace("[SimpleCaptivity] Handling quest stage 0")
+	If SC_IsPlayerCaptive == None
+		Debug.Trace("[SimpleCaptivity] Cannot handle quest stage 0: SC_IsPlayerCaptive is None", 2)
 		Return
 	EndIf
 
-	If SC_IsPlayerCaptive == None || SC_IsPlayerCaptive.GetValueInt() != 0 || IsEndingCaptivity
+	If SC_IsPlayerCaptive.GetValueInt() != 0 || IsEndingCaptivity
 		Return
 	EndIf
 
 	If IsWatchingFollower
-		Debug.Trace("[SimpleCaptivity] OnStageSet ignored; already watching follower standoff")
+		Debug.Trace("[SimpleCaptivity] Stage 0 ignored; already watching follower standoff")
 		Return
 	EndIf
 
@@ -133,7 +134,7 @@ Event OnStageSet(int auiStageID, int auiItemID)
 
 	; hand control back to Acheron
 	If !HasEligibleCaptorNearPlayer(PlayerRef)
-		Debug.Trace("[SimpleCaptivity] OnStageSet skipped; no nearby hostile belongs to an eligible captor faction")
+		Debug.Trace("[SimpleCaptivity] Stage 0 skipped; no nearby hostile belongs to an eligible captor faction")
 		Acheron.ReleaseActor(PlayerRef)
 		EnsureConsequencesEnabled()
 		Self.Stop()
@@ -145,7 +146,7 @@ Event OnStageSet(int auiStageID, int auiItemID)
 	Else
 		StartCaptivity()
 	EndIf
-EndEvent
+EndFunction
 
 Bool Function HasEligibleCaptorNearPlayer(Actor akPlayer)
 	If akPlayer == None
