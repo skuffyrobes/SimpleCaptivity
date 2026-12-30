@@ -134,9 +134,13 @@ When updating an existing save during captivity from a version that used an abso
 
 The quest's stage 0 fragment must remain bound in the ESP: it calls `SC_CaptivityQuestScript.HandleStageZero` to start the captivity checks. Before running `build.bat`, make sure the Creation Kit copy of the ESP retains that binding and both quest scripts are compiled: the build copies them over the repository files.
 
-Release builds reject ESPs containing a `SexLab.esm` reference. Verify in Creation Kit or xEdit that the only masters are `Skyrim.esm` and `Update.esm`.
+Release builds reject third-party ESP references. Verify in Creation Kit or xEdit that the only masters are `Skyrim.esm` and `Update.esm`.
 
 ## Changelog
+
+## Fixed in 1.5.4 - 2026-12-29
+
+- Fixed an edge case where the player can be defeated and never gets back up. When this happens and no eligible captor is found, Acheron's default teleport consequence starts, even if teleportation is disabled or its weight is zero. If it cannot start, the player is rescued instead.
 
 ## 1.5.1 - 2026-12-18
 

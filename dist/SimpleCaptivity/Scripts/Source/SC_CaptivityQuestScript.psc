@@ -132,10 +132,23 @@ Function HandleStageZero()
 
 	Actor PlayerRef = Game.GetPlayer()
 
-	; hand control back to Acheron
 	If !HasEligibleCaptorNearPlayer(PlayerRef)
 		Debug.Trace("[SimpleCaptivity] Stage 0 skipped; no nearby hostile belongs to an eligible captor faction")
-		Acheron.ReleaseActor(PlayerRef)
+		If Acheron.IsDefeated(PlayerRef)
+			Quest DefaultQuest = Game.GetFormFromFile(0x805, "Acheron.esm") as Quest
+			Bool DefaultStarted = False
+			If DefaultQuest != None
+				DefaultStarted = DefaultQuest.Start()
+			EndIf
+			If DefaultStarted
+				Debug.Trace("[SimpleCaptivity] Started Acheron's default consequence")
+			Else
+				Debug.Trace("[SimpleCaptivity] Could not start Acheron's default consequence; rescuing player", 2)
+				Acheron.RescueActor(PlayerRef, True)
+			EndIf
+		ElseIf Acheron.IsPacified(PlayerRef)
+			Acheron.ReleaseActor(PlayerRef)
+		EndIf
 		EnsureConsequencesEnabled()
 		Self.Stop()
 		Return
